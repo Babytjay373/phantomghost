@@ -7,5 +7,5 @@ window.UPTRADE = {
   minUsd: 3,             // smallest order you accept
   maxUsd: 500,           // largest order you accept
   contactEmail: "",      // e.g. "trade@yourdomain.com"  (required for requests to work)
-  whatsapp: ""           // digits only with country code, e.g. "233XXXXXXXXX" (optional)
+  whatsapp: "233591357176"   // from 0591357176, assuming Ghana (+233) — correct this if that's wrong
 };
