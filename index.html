@@ -440,7 +440,7 @@
 
   /* section heads */
   .eyebrow{font-family:var(--mono);font-size:11.5px;letter-spacing:.2em;display:flex;align-items:center;gap:14px;color:var(--spect);margin-bottom:22px}
-  .eyebrow::before{counter-increment:sec;content:"0" counter(sec);color:var(--dim);padding-right:14px;border-right:1px solid var(--line2)}
+  .eyebrow::before{counter-increment:sec;content:counter(sec,decimal-leading-zero);color:var(--dim);padding-right:14px;border-right:1px solid var(--line2)}
   h2{font-family:var(--sans);font-weight:600;font-size:clamp(30px,4vw,48px);letter-spacing:-.035em;line-height:1.06;max-width:21ch}
   .sub{font-size:16.5px;max-width:580px}
 
@@ -593,6 +593,43 @@
   .tile[data-knot] canvas{position:absolute;inset:0;width:100%;height:100%;z-index:1;touch-action:pan-y;display:block}
   .tile[data-knot].gl-on img{opacity:0}
   .tile[data-knot]:hover img{transform:none}
+
+  /* free sample */
+  .sample{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:56px;align-items:start}
+  .sample-info ol{list-style:none;margin-top:28px;counter-reset:st}
+  .sample-info li{counter-increment:st;display:flex;gap:16px;padding:18px 0;border-top:1px solid var(--line2);font-size:14.5px;color:#A8A6A0}
+  .sample-info li::before{content:"0" counter(st);font-family:var(--mono);font-size:11.5px;letter-spacing:.12em;color:var(--spect);padding-top:3px}
+  .sample-info li b{display:block;color:var(--bone);font-weight:600;margin-bottom:2px}
+  .sample-tag{display:inline-flex;align-items:center;gap:10px;font-family:var(--mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;
+              color:var(--live);border:1px solid rgba(94,224,160,.35);border-radius:var(--r);padding:7px 12px;margin-bottom:22px}
+  .sample-tag i{width:6px;height:6px;border-radius:50%;background:var(--live);box-shadow:0 0 8px var(--live)}
+  form.sampleform{background:var(--ink2);border:1px solid var(--line2);border-radius:6px;padding:34px}
+  .sampleform fieldset{border:none;margin:0;padding:0;min-width:0}
+  .sampleform legend{padding-top:18px!important;float:left;width:100%}
+  .sampleform fieldset .pal-pick{clear:both}
+  .sampleform legend,.sampleform label.l{display:block;font-family:var(--mono);font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);margin:18px 0 8px;padding:0}
+  .sampleform .row{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .sampleform .row label.l{margin-top:0}
+  .sampleform input[type=text],.sampleform input[type=url],.sampleform textarea{width:100%;background:var(--ink);border:1px solid var(--line2);border-radius:var(--r);
+        color:var(--bone);font:inherit;font-size:15px;padding:13px 14px;outline:none;transition:border-color .2s,box-shadow .2s}
+  .sampleform input:focus,.sampleform textarea:focus{border-color:var(--spect);box-shadow:0 0 0 3px rgba(159,203,227,.15)}
+  .sampleform textarea{min-height:84px;resize:vertical}
+  .pal-pick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+  .pal-pick label{position:relative;cursor:pointer;display:block;border-radius:var(--r);overflow:hidden;border:1px solid var(--line2);transition:.2s}
+  .pal-pick input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+  .pal-pick img{display:block;width:100%;aspect-ratio:9/12;object-fit:cover;filter:saturate(.8) brightness(.8);transition:.25s}
+  .pal-pick span{position:absolute;left:0;right:0;bottom:0;padding:18px 8px 8px;text-align:center;font-family:var(--mono);font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;
+                 background:linear-gradient(transparent,rgba(5,6,8,.85));color:var(--soft)}
+  .pal-pick label:hover img{filter:none}
+  .pal-pick label:has(input:checked){border-color:var(--spect);box-shadow:0 0 0 3px rgba(159,203,227,.18)}
+  .pal-pick label:has(input:checked) img{filter:none}
+  .pal-pick label:has(input:checked) span{color:var(--bone);font-weight:600}
+  .pal-pick label:has(input:focus-visible){outline:2px solid var(--spect);outline-offset:2px}
+  .sampleform .submit{margin-top:26px;width:100%;border:none;cursor:pointer;font-size:12px}
+  .sampleform .hint{margin-top:12px;font-size:12.5px;color:var(--dim);text-align:center}
+  .sampleform .err{color:#F08A8A;font-size:13px;margin-top:10px;min-height:1em;text-align:center}
+  @media(max-width:880px){.sample{grid-template-columns:1fr;gap:40px}}
+  @media(max-width:520px){form.sampleform{padding:22px}.sampleform .row{grid-template-columns:1fr;gap:0}.sampleform .row label.l{margin-top:18px}}
   @media(max-width:820px){.formats{grid-template-columns:minmax(0,1fr)}.player .bar em{min-width:0}}
   @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 </style>
@@ -998,7 +1035,7 @@
     </div>
     <div class="pay-note">
       <span>MTN MoMo, Vodafone Cash or bank transfer</span>
-      <span>Free 15-second sample for music visuals</span>
+      <span><a href="#sample" style="border-bottom:1px solid var(--line2)">Free 15-second sample for music visuals</a></span>
     </div>
   </div>
 </section>
@@ -1015,6 +1052,44 @@
       <details><summary>What file formats do I get?</summary><p>Every video comes as 1080×1920 vertical and 1920×1080 widescreen, both H.264 MP4 with AAC audio, ready to upload.</p></details>
       <details><summary>Can I see a sample first?</summary><p>Yes. Musicians can ask for a free 15-second sample cut from their own track before committing.</p></details>
     </div>
+  </div>
+</section>
+
+<section id="sample">
+  <div class="wrap sample">
+    <div class="sample-info">
+      <p class="eyebrow">Free sample</p>
+      <span class="sample-tag"><i></i>Free for artists</span>
+      <h2>Hear your song with a visual, before you pay</h2>
+      <p class="sub" style="margin-bottom:0">Send a track and get a free 15-second sample cut from it, so you're judging your own song, not someone else's.</p>
+      <ol>
+        <li><div><b>You send the track</b>A link to the audio (WAV or MP3) and the lyrics as text, if you have them.</div></li>
+        <li><div><b>Pick a palette</b>Hot, Cold, Warm or Icy. Or send a reference and I'll match it.</div></li>
+        <li><div><b>You get the sample</b>A 15-second cut from your own track. Like it? Book a package. Not for you? No charge.</div></li>
+      </ol>
+    </div>
+    <form class="sampleform" id="sampleform" novalidate>
+      <div class="row">
+        <div><label class="l" for="s-name">Artist name</label><input type="text" id="s-name" name="name" autocomplete="name" required></div>
+        <div><label class="l" for="s-contact">Email or WhatsApp</label><input type="text" id="s-contact" name="contact" required></div>
+      </div>
+      <label class="l" for="s-track">Link to your track</label>
+      <input type="url" id="s-track" name="track" placeholder="SoundCloud, Google Drive, Dropbox or YouTube link" required>
+      <fieldset>
+        <legend>Palette</legend>
+        <div class="pal-pick">
+          <label><input type="radio" name="palette" value="Hot" checked><img src="assets/work/style-hot.jpg" alt="" loading="lazy"><span>Hot</span></label>
+          <label><input type="radio" name="palette" value="Cold"><img src="assets/work/style-cold.jpg" alt="" loading="lazy"><span>Cold</span></label>
+          <label><input type="radio" name="palette" value="Warm"><img src="assets/work/style-warm.jpg" alt="" loading="lazy"><span>Warm</span></label>
+          <label><input type="radio" name="palette" value="Icy"><img src="assets/work/style-icy.jpg" alt="" loading="lazy"><span>Icy</span></label>
+        </div>
+      </fieldset>
+      <label class="l" for="s-notes">Lyrics or notes (optional)</label>
+      <textarea id="s-notes" name="notes" placeholder="Paste the lyrics, a reference link, or the vibe you want…"></textarea>
+      <button class="btn btn-solid submit" type="submit">Request my free sample</button>
+      <p class="err" id="s-err" role="alert"></p>
+      <p class="hint">Opens your email app with everything filled in. Just press send.</p>
+    </form>
   </div>
 </section>
 
@@ -1080,7 +1155,7 @@
     <p>Tell us what you're making, the deadline and how it should feel. Musicians: ask for a free
        15-second sample cut from your own track.</p>
     <div class="cta-row">
-      <a class="btn btn-solid" href="mailto:ixtjay36@gmail.com?subject=Free%2015-second%20sample&body=Track%3A%0ADeadline%3A%0AStyle%20I%20like%3A%0A">Request free sample</a>
+      <a class="btn btn-solid" href="#sample">Request free sample</a>
       <a class="btn btn-ghost" href="#chat" id="open-chat">Ask a question</a>
     </div>
     <a class="mail" href="mailto:ixtjay36@gmail.com?subject=Music%20video%20enquiry">ixtjay36@gmail.com</a>
