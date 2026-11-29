@@ -88,4 +88,24 @@
     });
     render();
   }
+
+  /* ── free sample form → email ── */
+  var sf = $("#sampleform");
+  if (sf) {
+    sf.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var f = sf.elements, err = $("#s-err");
+      if (!f.name.value.trim() || !f.contact.value.trim()) { err.textContent = "Add your name and how to reach you."; return; }
+      var link = f.track.value.trim();
+      if (!/^https?:\/\/\S+\.\S+/i.test(link)) { err.textContent = "Add a link to your track (starting with https://)."; return; }
+      err.textContent = "";
+      var body = "Hi Dennis,\n\nI would like a free 15-second sample.\n\n" +
+        "Artist: " + f.name.value.trim() + "\n" +
+        "Contact: " + f.contact.value.trim() + "\n" +
+        "Track: " + link + "\n" +
+        "Palette: " + f.palette.value + "\n" +
+        (f.notes.value.trim() ? "\nLyrics / notes:\n" + f.notes.value.trim() + "\n" : "");
+      window.location.href = "mailto:ixtjay36@gmail.com?subject=" + encodeURIComponent("Free 15-second sample: " + f.name.value.trim()) + "&body=" + encodeURIComponent(body);
+    });
+  }
 })();
