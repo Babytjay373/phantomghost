@@ -10,15 +10,13 @@
     return (CFG.ratesUrl || "").replace(/\/rates\/?$/, "");
   }
 
-  var EXPLORERS = {
-    usdt: function (txid) { return "https://tronscan.org/#/transaction/" + txid; }
-  };
+  var MORAPAY_API = "https://api.morapay.io";
 
   var STATUS = {
     pending_payment: {
       cls: "st-pending", badge: "Waiting for payment",
       title: "Pay to confirm your order",
-      lede: function (o) { return "Send the exact amount below via Mobile Money within 15 minutes of your order, using the reference as the payment description. We check this page every few seconds."; },
+      lede: function (o) { return "Enter the Mobile Money number to pay from below, then approve the prompt on that phone within 15 minutes of your order."; },
       step: 1
     },
     sent: {
@@ -46,7 +44,7 @@
     return Number(o.coinQty).toLocaleString("en-US", { maximumFractionDigits: dp }) + " " + o.coin.toUpperCase();
   }
 
-  var timer = null, tries = 0;
+  var timer = null, tries = 0, currentOrder = null;
   var MAX_TRIES = 300; // ~20 minutes at 4s, so a forgotten tab doesn't poll forever
 
   function render(o) {
@@ -79,11 +77,14 @@
     }
 
     var txidEl = $("#txid");
-    if (o.txid && EXPLORERS[o.coin]) {
-      txidEl.hidden = false;
-      txidEl.innerHTML = "Transaction: <a href=\"" + EXPLORERS[o.coin](o.txid) + "\" target=\"_blank\" rel=\"noopener\">" + o.txid + "</a>";
+    if (o.txid) { txidEl.hidden = false; txidEl.textContent = "Morapay reference: " + o.txid; }
+    else { txidEl.hidden = true; }
+
+    if (o.status === "pending_payment" && o.morapaySessionId && o.morapaySessionSecret) {
+      currentOrder = o;
+      $("#pay-form-wrap").hidden = false;
     } else {
-      txidEl.hidden = true;
+      $("#pay-form-wrap").hidden = true;
     }
 
     $("#updated").textContent = "Last checked " + new Date().toLocaleTimeString();
@@ -117,6 +118,43 @@
     check(id);
     timer = setInterval(function () { check(id); }, 4000);
   }
+
+  /* ── pay now: talks directly to Morapay's public API with the checkout session_secret.
+     This never touches Uptrade's own API keys — session_secret is a short-lived, scoped
+     credential meant to be used from the browser, per Morapay's own docs. ── */
+  function payNow(phone) {
+    var o = currentOrder, btn = $("#pay-go"), err = $("#pay-err");
+    err.textContent = "";
+    if (!o) return;
+    if (!/^\+?[0-9]{9,15}$/.test(phone.replace(/\s+/g, ""))) { err.textContent = "Enter a valid phone number, with country code."; return; }
+    btn.disabled = true; btn.textContent = "Sending prompt…";
+    var idem = o.id + "-pay-" + Date.now();
+    fetch(MORAPAY_API + "/v2/public/checkouts/" + encodeURIComponent(o.morapaySessionId) + "/pay", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Idempotency-Key": idem },
+      body: JSON.stringify({ method: "mobile_money", phone_number: phone, session_secret: o.morapaySessionSecret })
+    })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, body: j }; }); })
+      .then(function (res) {
+        if (!res.ok || !res.body || !res.body.data) throw new Error((res.body && res.body.error && res.body.error.message) || "Could not start the payment.");
+        var payment = res.body.data;
+        btn.textContent = "Check your phone…";
+        err.textContent = "";
+        $("#pay-hint").textContent = "Approve the Mobile Money prompt on " + phone + ". This page updates automatically once it's confirmed.";
+        // Async rails (mobile money) need an explicit confirm call before Morapay finalizes the payment.
+        return fetch(MORAPAY_API + "/v2/payments/" + encodeURIComponent(payment.id) + "/confirm", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "Idempotency-Key": idem + "-confirm" },
+          body: JSON.stringify({ session_secret: o.morapaySessionSecret })
+        });
+      })
+      .then(function (r) { return r && r.json(); })
+      .catch(function (e) {
+        btn.disabled = false; btn.textContent = "Pay with Mobile Money";
+        err.textContent = e.message || "Something went wrong. You can try again.";
+      });
+  }
+  $("#pay-form").addEventListener("submit", function (e) { e.preventDefault(); payNow($("#pay-phone").value.trim()); });
 
   $("#lookup").addEventListener("submit", function (e) { e.preventDefault(); start($("#oid").value); });
   $("#pb-copy").addEventListener("click", function () {

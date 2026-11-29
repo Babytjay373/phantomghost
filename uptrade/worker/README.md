@@ -1,53 +1,66 @@
-# Uptrade worker (rates + orders + automatic payout)
+# Uptrade worker (rates + orders + Morapay payment and payout)
 
-Three jobs, one Worker:
-1. **`GET /rates`** — reads Bybit P2P adverts for USDT, BTC and LTC, applies your margin. Unchanged from before.
-2. **`POST /order`** — a customer's buy request: validates it, locks the current rate for 15 minutes, and returns payment instructions (an amount and a reference to pay via Mobile Money).
-3. **`POST /webhook/paystack`** — Paystack tells this the moment that payment lands. If the order is at or under `AUTO_CAP_USD`, it asks your [payout service](../payout-service/) to send the coin automatically — no human involved. Above the cap, or for any coin besides USDT right now, it alerts you instead and waits for you to send it by hand.
+Four jobs, one Worker:
+1. **`GET /rates`** — reads Bybit P2P adverts for USDT and BTC, applies your margin. (LTC was dropped — see below.)
+2. **`POST /order`** — a customer's buy request: validates it, locks Uptrade's own quote, and opens a **Morapay Checkout session** for the customer's full (marked-up) payment.
+3. The buy page and `order.html` call **Morapay's public API directly from the browser** (using a short-lived `session_secret`, never your API keys) to actually collect the Mobile Money payment.
+4. **`POST /webhook/morapay`** — Morapay tells this the moment that Checkout completes. At or under `AUTO_CAP_USD`, in USDT or BTC, it fires a *second*, smaller Morapay buy — funded from Uptrade's own Morapay balance — to actually send the coin. Above the cap, on any other coin, or if anything fails, it alerts you and waits for you to send it by hand.
 
-**Not wired up yet:** the buy page (`../index.html`) still uses the old "open an email draft" flow — it doesn't call `/order` yet. Get the pieces below working first (Paystack, the payout service, a few real test orders), then tell me and I'll switch the page over to show live payment instructions instead of opening an email client. Flipping that switch before the backend is proven would make the page look automatic when it isn't.
+## The hybrid-margin design, in full
 
-## How the rate is set (unchanged)
-1. Reads the best 5 Bybit P2P adverts where merchants are *selling* the coin (the side you'd buy from) for each of USDT, BTC and LTC in your fiat, ignoring adverts with a max order below `MIN_ORDER`.
-2. Takes the median of those adverts as the reference rate. (At least 2 adverts are needed, so one odd advert can't set the price.)
-3. Customer **buys** at `reference × (1 + margin)`. Margin = `MARGIN_PCT` (0.5 = 0.50%).
-4. If BTC or LTC adverts are too thin, that coin's rate = USDT P2P rate × that coin's live USDT spot price.
+Morapay's own buy/sell API has no markup field — Morapay sets the rate, collects the payment, and sends the coin, all at its own rate. If Uptrade just forwarded customers into Morapay's buy flow directly, **Morapay would keep the entire margin**, not Uptrade.
+
+So the margin lives in a gap between two separate Morapay calls instead:
+
+1. The customer pays Uptrade's own Bybit-derived, margin-inclusive price (`order.fiatAmount`) through a **Checkout** session — this is a flat "pay this amount" product, no markup logic involved, just payment collection.
+2. Once that's confirmed, Uptrade's Worker creates its own **quote + buy** for a *smaller* amount (`order.costFiatAmount` — the same price with Uptrade's margin stripped back out), funded from Uptrade's own settled Morapay balance, sending the coin to the customer.
+3. The difference between what the customer paid and what Uptrade spent is Uptrade's margin. It accumulates in Uptrade's Morapay balance and is withdrawn normally (`POST /v2/settlements/withdraw`), same as any other Morapay merchant balance.
+
+**What I could not confirm, and verified instead of guessing:**
+- ✅ **LTC isn't supported.** Morapay's own OpenAPI spec lists only BTC, USDC, USDT, GHS, NGN, KES, USD, EUR, GBP as money currencies — no LTC, anywhere. Confirmed from the spec itself, not assumed. LTC is gone from the coin list entirely.
+- ❓ **USDT's real settlement network.** Morapay's documented chains are Ethereum, Base, Arbitrum, Optimism, Polygon, BNB and Solana — no TRON appears anywhere. Their "checkout tokens" table shows USDT only on Solana. Wallet validation here accepts both an EVM-style (`0x...`) and a Solana-style address until a real test buy confirms which one Morapay actually sends to. **Send yourself a tiny real test order before trusting this with a customer's money, and tighten the wallet regex in `orders.js` once you know.**
+- ❓ **Whether `POST /v2/buys` can be funded from Uptrade's own balance at all**, without re-collecting from a payer. The request schema makes `payment_method`/`phone_number` optional (not required), which is the basis for this design, but Morapay's docs don't say outright what an omitted `payment_method` does. `createBuy()` in `morapay.js` deliberately omits them — **test this exact call against TEST keys first.** If it instead tries to charge someone, every auto-send attempt will fail cleanly and fall back to a manual alert (see `index.js`'s `attemptAutoSend`) — it will never silently double-charge a customer, but it also won't actually auto-send until this is confirmed to work as hoped.
+- ❓ **The exact webhook event `type` for a completed Checkout.** Morapay's docs only show one example event, for their separate Payment Links product (`payment_link.paid`). The webhook handler here matches on `data.status === "COMPLETED"` plus a reference match instead of a specific `type` string, which should be more robust to this — but confirm against a real test webhook once you can see one land.
 
 ## Deploy
 
 1. Create a free Cloudflare account, then `npm i -g wrangler` and `wrangler login`.
 2. **Bybit** (rates): create an API key with **read-only P2P permission** (no trading, no withdrawals).
 3. **KV storage for orders**: `wrangler kv namespace create ORDERS`, then paste the id it gives you into `wrangler.toml`'s `[[kv_namespaces]]` block.
-4. **Paystack** (payment confirmation): sign up at paystack.com, enable Mobile Money collections for Ghana, and copy your **secret key** from Settings → API Keys. In your Paystack dashboard, set the webhook URL to `https://<your-worker>.workers.dev/webhook/paystack`.
-5. **Alerts**: pick a long, hard-to-guess topic name and put `https://ntfy.sh/<your-topic>` as `ALERT_URL` in `wrangler.toml`. Install the ntfy app (or visit `ntfy.sh/<your-topic>` in a browser) and subscribe to that same topic — that's it, no account needed.
-6. **Payout service**: set up [`../payout-service/`](../payout-service/) first and test it yourself (see its README) before pointing anything at it.
-7. Edit `wrangler.toml` (`FIAT`, `MARGIN_PCT`, `ALLOWED_ORIGIN`, `MIN_USD`, `MAX_USD`, `AUTO_CAP_USD`).
-8. Set the secrets (never paste these into the website or into chat):
+4. **Morapay**: sign up at business.morapay.io, create a **TEST** key pair (Developers → API keys), and create a webhook endpoint (Developers → Webhooks) pointed at `https://<your-worker>.workers.dev/webhook/morapay` — save the endpoint secret it shows you once.
+5. **Alerts**: pick a long, hard-to-guess topic name and put `https://ntfy.sh/<your-topic>` as `ALERT_URL` in `wrangler.toml`. Install the ntfy app (or visit `ntfy.sh/<your-topic>` in a browser) and subscribe to that same topic.
+6. Edit `wrangler.toml` (`FIAT`, `MARGIN_PCT`, `ALLOWED_ORIGIN`, `MIN_USD`, `MAX_USD`, `AUTO_CAP_USD`).
+7. Set the secrets (never paste these into the website or into chat):
    ```
    wrangler secret put BYBIT_KEY
    wrangler secret put BYBIT_SECRET
-   wrangler secret put PAYSTACK_SECRET_KEY
-   wrangler secret put PAYOUT_SERVICE_URL
-   wrangler secret put PAYOUT_SHARED_SECRET
+   wrangler secret put MORAPAY_PUBLIC_KEY
+   wrangler secret put MORAPAY_SECRET_KEY
+   wrangler secret put MORAPAY_WEBHOOK_SECRET
    ```
-9. `wrangler deploy`.
-10. Test `GET /rates` in a browser — you should see JSON with `usdt`, `btc`, `ltc` and `fiatPerUsd`. Compare against Bybit's own P2P page before trusting it.
-11. Test `POST /order` with a tool like `curl` or Postman (see below), confirm you get payment instructions back and an alert fires on your phone.
-12. Send yourself a real small Mobile Money payment matching an order's reference and amount, confirm the webhook fires, the order moves to `paid`, and — if it's at or under `AUTO_CAP_USD` — the payout service sends real USDT and you get a "sent" alert. Confirm it on tronscan.org.
+8. `wrangler deploy`.
+9. Test `GET /rates` in a browser — you should see JSON with `usdt`, `btc` and `fiatPerUsd`.
+10. **With TEST keys**, create a real order through the buy page, pay with a real phone number on Morapay's test rail, and confirm: the webhook fires, the order moves to `paid`, the second (cost-basis) buy either succeeds (`sent`, with Morapay's buy id shown) or fails cleanly into `awaiting_manual_payout` with an alert. Either outcome is fine for a first test — a clean failure proves the fail-safe works; a success proves the whole loop works. Check your Morapay dashboard's TEST transaction list to see both calls.
+11. Only switch `MORAPAY_PUBLIC_KEY`/`MORAPAY_SECRET_KEY` to `pk_live_*`/`sk_live_*` once step 10 has worked, and raise `AUTO_CAP_USD` gradually.
 
-```
-curl -X POST https://<your-worker>.workers.dev/order \
-  -H "Content-Type: application/json" \
-  -d '{"coin":"usdt","usd":10,"wallet":"<a TRC-20 address you control>","contact":"you@example.com"}'
-```
+## What happens on payment mismatch, late payment, or buy failure
 
-## What happens on payment mismatch, late payment, or payout failure
-
-All three cases set the order to `awaiting_manual_payout` and send you an **urgent** alert instead
-of guessing — a short payment, a payment after the 15-minute quote expired, or the payout service
-being unreachable all fall back to "you handle it," never to silently sending the wrong amount.
+All of these set the order to `awaiting_manual_payout` and send an **urgent** alert instead of
+guessing — a payment confirmed after the 15-minute quote expired, or the cost-basis buy failing
+or coming back `pending` instead of `succeeded`, all fall back to "you handle it," never to
+reporting a send that didn't actually happen.
 
 ## Tests
 
-`node rates.test.mjs`, `node orders.test.mjs`, `node paystack.test.mjs` — pure logic, no network, run
-any time you change this folder.
+`node rates.test.mjs`, `node orders.test.mjs`, `node morapay.test.mjs`, `node index.test.mjs` — the
+first three are pure logic with no network; `index.test.mjs` is a full integration test of the
+Worker's routes against a fake KV store and a mocked Morapay/Bybit network, covering the happy
+path, a forged webhook signature, over-the-cap orders, a failed auto-send, a `pending` (not yet
+`succeeded`) buy, and webhook redelivery. Run all four any time you change this folder.
+
+## The old payout-service folder
+
+`../payout-service/` (a self-hosted Node service holding a TRON private key) is no longer wired
+into `index.js` — Morapay now handles sending the coin itself, which is why the hybrid design
+above exists. That folder is kept only as a fallback if you ever want to bypass Morapay's ramp
+product entirely for a given coin; it is not part of the default flow.

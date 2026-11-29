@@ -9,23 +9,37 @@ export function makeReference() {
 }
 
 /* Lock a quote at order time: how much fiat the customer must pay, and how much coin they get,
-   at the current rate. rates is the object getRates() in rates.js returns. */
+   at the current rate. rates is the object getRates() in rates.js returns.
+
+   costFiatAmount is the hybrid-margin piece: the smaller fiat figure Uptrade itself would spend,
+   via its OWN Morapay buy, to actually source the coin — fiatAmount with Uptrade's own margin
+   stripped back out. The gap between fiatAmount (what the customer pays) and costFiatAmount
+   (what Uptrade pays Morapay) is Uptrade's margin, and it only ever exists in Uptrade's own
+   Morapay balance, never in a step the customer sees. See worker/README.md. */
 export function lockQuote(coin, usd, rates) {
   var q = rates && rates[coin];
   if (!q || !isFinite(rates.fiatPerUsd)) return null;
   var fiatAmount = Math.round(usd * rates.fiatPerUsd * 100) / 100;
   var coinQty = (usd * rates.fiatPerUsd) / q.buy;
-  return { fiat: rates.fiat, fiatAmount: fiatAmount, coinBuyRate: q.buy, coinQty: coinQty };
+  var margin = isFinite(rates.marginPct) ? rates.marginPct : 0;
+  var costFiatAmount = Math.round((fiatAmount / (1 + margin / 100)) * 100) / 100;
+  return { fiat: rates.fiat, fiatAmount: fiatAmount, coinBuyRate: q.buy, coinQty: coinQty, costFiatAmount: costFiatAmount };
 }
 
-export function isAutoEligible(usd, capUsd) {
-  return isFinite(usd) && isFinite(capUsd) && usd <= capUsd;
+/* Only coins Morapay's ramp actually prices can auto-send; LTC isn't in their asset list at all
+   (confirmed from their OpenAPI spec, not assumed), so it's never auto-eligible regardless of cap. */
+var MORAPAY_COINS = { usdt: true, btc: true };
+export function isAutoEligible(usd, capUsd, coin) {
+  return isFinite(usd) && isFinite(capUsd) && usd <= capUsd && !!MORAPAY_COINS[coin];
 }
 
 export function validateOrder(body, opts) {
   opts = opts || {};
   var minUsd = opts.minUsd || 3, maxUsd = opts.maxUsd || 500;
-  var coins = opts.coins || { usdt: /^(T[1-9A-HJ-NP-Za-km-z]{33}|0x[a-fA-F0-9]{40})$/, ltc: /^(ltc1[a-z0-9]{25,60}|[LM][a-km-zA-HJ-NP-Z1-9]{26,33})$/, btc: /^(bc1[a-z0-9]{25,60}|[13][a-km-zA-HJ-NP-Z1-9]{25,34})$/ };
+  // USDT's real settlement network on Morapay is unconfirmed (their docs show no TRON chain at
+  // all — see worker/README.md) so this accepts both an EVM address and a Solana-style address
+  // until a real test quote confirms which one Morapay actually sends to. Tighten this once known.
+  var coins = opts.coins || { usdt: /^(0x[a-fA-F0-9]{40}|[1-9A-HJ-NP-Za-km-z]{32,44})$/, btc: /^(bc1[a-z0-9]{25,60}|[13][a-km-zA-HJ-NP-Z1-9]{25,34})$/ };
   if (!body || typeof body !== "object") return { ok: false, error: "Bad request." };
   var coin = String(body.coin || "").toLowerCase();
   if (!coins[coin]) return { ok: false, error: "Unknown coin." };
@@ -47,7 +61,8 @@ export function newOrder(input, rates, env) {
     id: makeReference(),
     coin: input.coin, usd: input.usd, wallet: input.wallet, contact: input.contact,
     fiat: quote.fiat, fiatAmount: quote.fiatAmount, coinBuyRate: quote.coinBuyRate, coinQty: quote.coinQty,
-    autoEligible: isAutoEligible(input.usd, parseFloat((env && env.AUTO_CAP_USD) || "30")),
+    costFiatAmount: quote.costFiatAmount,
+    autoEligible: isAutoEligible(input.usd, parseFloat((env && env.AUTO_CAP_USD) || "30"), input.coin),
     status: "pending_payment",
     createdAt: now,
     expiresAt: now + 15 * 60 * 1000   // 15 minutes to pay before the locked rate goes stale
