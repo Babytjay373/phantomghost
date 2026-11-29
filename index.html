@@ -587,6 +587,12 @@
   .faq details[open] summary::after{transform:rotate(45deg)}
   .faq summary:hover{background:var(--ink3)}
   .faq p{padding:0 24px 22px;color:#A8A6A0;font-size:15px;line-height:1.7;max-width:64ch}
+
+  .tile[data-knot]{cursor:grab;background:radial-gradient(circle at 50% 45%,#161b24,#06070a 72%)}
+  .tile[data-knot].grabbing{cursor:grabbing}
+  .tile[data-knot] canvas{position:absolute;inset:0;width:100%;height:100%;z-index:1;touch-action:pan-y;display:block}
+  .tile[data-knot].gl-on img{opacity:0}
+  .tile[data-knot]:hover img{transform:none}
   @media(max-width:820px){.formats{grid-template-columns:minmax(0,1fr)}.player .bar em{min-width:0}}
   @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 </style>
@@ -717,10 +723,10 @@
       <button type="button" data-f="music" aria-pressed="false">Music</button>
     </div>
     <div class="bento">
-      <figure class="tile t-3d" data-k="3d">
-        <video src="assets/work/turntable-3d.mp4" poster="assets/work/render-3d.jpg" autoplay muted loop playsinline preload="metadata"
-               aria-label="3D animation: a chrome ring turning between two spheres in a studio"></video>
-        <figcaption class="cap"><div><b>Chrome Study</b><small>3D · ray-traced turntable</small></div><span class="chip">3D</span></figcaption>
+      <figure class="tile t-3d" data-k="3d" data-live data-knot>
+        <img src="assets/work/knot-still.jpg" alt="Chrome-glass torus knot in a studio" loading="lazy">
+        <canvas aria-label="Interactive 3D torus knot. Drag to rotate." role="img"></canvas>
+        <figcaption class="cap"><div><b>Prism Knot</b><small>3D · live, drag to rotate</small></div><span class="chip">3D</span></figcaption>
       </figure>
       <figure class="tile t-ly" data-k="music">
         <video src="assets/demo-lyric.mp4" poster="assets/poster.jpg" autoplay muted loop playsinline preload="metadata"
@@ -737,7 +743,7 @@
         <figcaption class="cap"><div><b>Signal Bloom</b><small>AI · generative artwork</small></div><span class="chip">AI</span></figcaption>
       </figure>
     </div>
-    <p class="reel-note">All pieces are studio samples produced by Phantom Ghost. Click any piece to view it fullscreen.</p>
+    <p class="reel-note">All pieces are studio samples produced by Phantom Ghost. Click a piece to view it fullscreen, or drag the 3D knot to rotate it.</p>
     <dialog id="viewer" aria-label="Work viewer"><div class="v-head"><span class="v-title"></span><button type="button" class="v-close" aria-label="Close">×</button></div><div class="v-body"></div></dialog>
   </div>
 </section>
@@ -1159,6 +1165,7 @@
 <script src="assets/chat.js" defer></script>
 <script src="assets/motion.js" defer></script>
 <script src="assets/stickman.js" defer></script>
+<script src="assets/knot-gl.js" defer></script>
 <script src="assets/features.js" defer></script>
 </body>
 </html>
