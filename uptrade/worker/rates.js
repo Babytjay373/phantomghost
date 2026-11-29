@@ -1,10 +1,10 @@
 /* Uptrade rate service — Cloudflare Worker.
-   Reads Bybit P2P adverts for USDT and BTC in your fiat, builds a reference rate, and applies your margin:
+   Reads Bybit P2P adverts for USDT, BTC and LTC in your fiat, builds a reference rate, and applies your margin:
      customer BUYS from you at  reference × (1 + margin)
-     customer SELLS to you at   reference × (1 − margin)
-   GET /rates  ->  { fiat, marginPct, updated, usdt:{ref,buy,sell}, btc:{ref,buy,sell} }
+   This service is buy-side only (Uptrade sells coins to customers; it doesn't buy from them).
+   GET /rates  ->  { fiat, marginPct, updated, usdt:{ref,buy}, btc:{ref,buy}, ltc:{ref,buy} }
    Secrets (never put these in the website): BYBIT_KEY, BYBIT_SECRET   (wrangler secret put ...)
-   Vars: FIAT (default GHS), MARGIN_PCT (default 0.5), ALLOWED_ORIGIN, MIN_ORDER (default 100), TOP_N (default 5). */
+   Vars: FIAT (default GHS), MARGIN_PCT (default 0.5), ALLOWED_ORIGIN, MIN_ORDER (default 10), TOP_N (default 5). */
 
 export function median(nums) {
   var a = nums.filter(function (n) { return isFinite(n) && n > 0; }).sort(function (x, y) { return x - y; });
@@ -22,14 +22,12 @@ export function adsPrice(ads, minOrder, topN) {
   return usable.length >= 2 ? median(usable) : NaN;   // need at least 2 adverts so one odd ad can't set the rate
 }
 
-/* sideA / sideB = price from each side of the book. Reference = midpoint, then apply margin. */
-export function buildQuote(sideA, sideB, marginPct) {
-  var ref = isFinite(sideA) && isFinite(sideB) ? (sideA + sideB) / 2 : NaN;
+/* Uptrade only sells coins to customers, so only the "customer buys" (Bybit side 1 = sell orders we buy against) side matters. */
+export function buildBuyQuote(ref, marginPct) {
   if (!isFinite(ref)) return null;
-  var m = marginPct / 100;
-  return { ref: round(ref), buy: round(ref * (1 + m)), sell: round(ref * (1 - m)) };
+  return { ref: round(ref), buy: round(ref * (1 + marginPct / 100)) };
 }
-function round(n) { return Math.round(n * 100) / 100; }
+function round(n) { return Math.round(n * 1e6) / 1e6 >= 1 ? Math.round(n * 100) / 100 : Math.round(n * 1e6) / 1e6; }
 
 async function hmac(secret, msg) {
   var key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
@@ -37,8 +35,9 @@ async function hmac(secret, msg) {
   return Array.prototype.map.call(new Uint8Array(sig), function (b) { return ("0" + b.toString(16)).slice(-2); }).join("");
 }
 
-async function fetchAds(env, token, side) {
-  var body = JSON.stringify({ tokenId: token, currencyId: env.FIAT || "GHS", side: side, page: "1", size: "20" });
+async function fetchAds(env, token) {
+  // side "1" = adverts where the merchant is selling the coin, i.e. where WE buy it to resell to customers.
+  var body = JSON.stringify({ tokenId: token, currencyId: env.FIAT || "GHS", side: "1", page: "1", size: "20" });
   var ts = String(Date.now()), recv = "5000";
   var sign = await hmac(env.BYBIT_SECRET, ts + env.BYBIT_KEY + recv + body);
   var res = await fetch((env.BYBIT_BASE || "https://api.bybit.com") + "/v5/p2p/item/online", {
@@ -52,30 +51,37 @@ async function fetchAds(env, token, side) {
   return r.items || (r.data && r.data.items) || [];
 }
 
-async function spotBtcUsdt() {   // public Bybit spot price, used only if BTC P2P adverts are too thin
-  var res = await fetch("https://api.bybit.com/v5/market/tickers?category=spot&symbol=BTCUSDT");
+async function spotUsdt(symbol) {   // public Bybit spot price, used only when a coin's P2P book is too thin
+  var res = await fetch("https://api.bybit.com/v5/market/tickers?category=spot&symbol=" + symbol);
   var j = await res.json();
   return parseFloat(j.result && j.result.list && j.result.list[0] && j.result.list[0].lastPrice);
 }
 
+var FALLBACK_SPOT = { btc: "BTCUSDT", ltc: "LTCUSDT" };
+
 export async function getRates(env) {
-  var minOrder = parseFloat(env.MIN_ORDER || "100"), topN = parseInt(env.TOP_N || "5", 10), margin = parseFloat(env.MARGIN_PCT || "0.5");
+  var minOrder = parseFloat(env.MIN_ORDER || "10"), topN = parseInt(env.TOP_N || "5", 10), margin = parseFloat(env.MARGIN_PCT || "0.5");
   var out = { fiat: env.FIAT || "GHS", marginPct: margin, updated: new Date().toISOString() };
-  var u = await Promise.all([fetchAds(env, "USDT", "1"), fetchAds(env, "USDT", "0")]);
-  var usdtA = adsPrice(u[0], minOrder, topN), usdtB = adsPrice(u[1], minOrder, topN);
-  out.usdt = buildQuote(usdtA, usdtB, margin);
-  var btc = null;
-  try {
-    var b = await Promise.all([fetchAds(env, "BTC", "1"), fetchAds(env, "BTC", "0")]);
-    btc = buildQuote(adsPrice(b[0], minOrder, topN), adsPrice(b[1], minOrder, topN), margin);
-  } catch (e) { btc = null; }
-  if (!btc && out.usdt) {                       // fallback: USDT P2P rate × live BTC/USDT
-    var spot = await spotBtcUsdt();
-    if (isFinite(spot)) btc = buildQuote(usdtA * spot, usdtB * spot, margin);
-    if (btc) out.btcSource = "usdt-p2p-x-spot";
+
+  var usdtAds = await fetchAds(env, "USDT");
+  var usdtRef = adsPrice(usdtAds, minOrder, topN);     // 1 USDT in fiat
+  out.usdt = buildBuyQuote(usdtRef, margin);
+  // USDT tracks the US dollar closely, so its unmarked P2P reference is also the best available fiat-per-USD
+  // rate for converting a customer's dollar order size into their local currency — no separate FX feed needed.
+  out.fiatPerUsd = isFinite(usdtRef) ? Math.round(usdtRef * 10000) / 10000 : null;
+
+  var coins = [{ k: "btc", token: "BTC" }, { k: "ltc", token: "LTC" }];
+  for (var i = 0; i < coins.length; i++) {
+    var c = coins[i], ref = NaN;
+    try { ref = adsPrice(await fetchAds(env, c.token), minOrder, topN); } catch (e) { ref = NaN; }
+    if (!isFinite(ref) && isFinite(usdtRef) && FALLBACK_SPOT[c.k]) {
+      var spot = await spotUsdt(FALLBACK_SPOT[c.k]);   // coin price in USDT
+      if (isFinite(spot)) { ref = usdtRef * spot; out[c.k + "Source"] = "usdt-p2p-x-spot"; }
+    }
+    out[c.k] = buildBuyQuote(ref, margin);
   }
-  out.btc = btc;
-  if (!out.usdt && !out.btc) throw new Error("no rates");
+
+  if (!out.usdt && !out.btc && !out.ltc) throw new Error("no rates");
   return out;
 }
 
