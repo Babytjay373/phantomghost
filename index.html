@@ -353,6 +353,161 @@
   .tier-wide ul{margin:0;columns:2}
   .tier-wide li{break-inside:avoid}
   @media(max-width:900px){.tier-wide{grid-template-columns:1fr}.tier-wide ul{columns:1}}
+
+  /* ═══════════ PRO STUDIO SKIN ═══════════ */
+  :root{
+    --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+    --sans:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI","Helvetica Neue",Arial,sans-serif;
+    --ink:#06070A; --ink2:#0B0D11; --ink3:#11141A;
+    --line:rgba(238,236,231,.09); --line2:rgba(238,236,231,.18);
+    --spect:#9FCBE3; --live:#5EE0A0; --r:4px;
+  }
+  body{font-family:var(--sans);counter-reset:sec;font-feature-settings:"ss01","cv11";letter-spacing:-.003em}
+  ::selection{background:var(--spect);color:var(--ink)}
+  :focus-visible{outline:2px solid var(--spect);outline-offset:3px}
+  section{padding:112px 0}
+
+  /* nav */
+  nav{background:rgba(6,7,10,.86);border-bottom:1px solid var(--line)}
+  .nav-in{height:64px}
+  .brand img{width:28px;height:28px}
+  .brand span{font-family:var(--sans);font-weight:600;font-size:14px;letter-spacing:.26em}
+  .nav-links{font-family:var(--mono);font-size:11.5px;letter-spacing:.1em;gap:30px}
+  .nav-links a:not(.nav-cta){position:relative;padding:4px 0}
+  .nav-links a:not(.nav-cta)::after{content:"";position:absolute;left:0;right:0;bottom:-2px;height:1px;background:var(--spect);transform:scaleX(0);transform-origin:left;transition:transform .25s}
+  .nav-links a:not(.nav-cta):hover::after{transform:scaleX(1)}
+  .nav-links .nav-cta{border-radius:var(--r);padding:10px 16px;font-weight:600}
+  .clock{font-family:var(--mono);font-size:11px;letter-spacing:.08em;color:var(--dim);display:flex;align-items:center;gap:8px;
+         padding:6px 10px;border:1px solid var(--line);border-radius:var(--r);font-variant-numeric:tabular-nums}
+  .clock i{width:6px;height:6px;border-radius:50%;background:var(--live);box-shadow:0 0 8px var(--live)}
+  @media(max-width:1000px){.clock{display:none}}
+  @media(max-width:820px){.nav-in{height:64px}.nav-links{top:64px;font-size:12px}}
+
+  /* hero */
+  header{padding:128px 0 96px;min-height:720px;border-bottom:1px solid var(--line)}
+  header::before{background:linear-gradient(90deg,rgba(6,7,10,.96) 0%,rgba(6,7,10,.6) 48%,rgba(6,7,10,0) 74%)}
+  header .grid-bg{position:absolute;inset:0;z-index:0;pointer-events:none;opacity:.5;
+      background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);
+      background-size:64px 64px;-webkit-mask-image:linear-gradient(90deg,#000,transparent 70%);mask-image:linear-gradient(90deg,#000,transparent 70%)}
+  .kicker{font-family:var(--mono);font-size:11px;letter-spacing:.16em;border-radius:var(--r);padding:8px 12px;
+          background:rgba(6,7,10,.6);border-color:var(--line2);color:var(--soft)}
+  .kicker i{background:var(--live);box-shadow:0 0 10px var(--live)}
+  h1{font-family:var(--sans);font-weight:600;font-size:clamp(42px,6.2vw,88px);letter-spacing:-.045em;line-height:1;max-width:13ch}
+  h1 em{font-family:Georgia,'Times New Roman',serif;font-weight:400;letter-spacing:-.02em;text-shadow:0 0 50px rgba(159,203,227,.35)}
+  .lede{font-size:18px;line-height:1.6;max-width:540px;color:var(--soft)}
+  .btn{border-radius:var(--r);font-family:var(--mono);font-size:12px;letter-spacing:.1em;padding:15px 26px}
+  .btn-solid{box-shadow:none}
+  .btn-solid:hover{box-shadow:0 0 0 4px rgba(159,203,227,.2)}
+  .btn-ghost{background:rgba(6,7,10,.5);border-color:var(--line2)}
+  .facts{margin-top:56px;gap:0;display:grid;width:fit-content;max-width:100%;grid-template-columns:repeat(3,auto);justify-content:start;border:1px solid var(--line2);
+         border-radius:var(--r);background:rgba(6,7,10,.55);backdrop-filter:blur(8px);font-family:var(--mono);font-size:10.5px;
+         letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
+  .facts>div{padding:16px 26px}
+  .facts>div+div{border-left:1px solid var(--line2)}
+  .facts b{font-family:var(--sans);font-weight:600;font-size:24px;letter-spacing:-.02em;text-transform:none;margin-bottom:4px}
+  .hud{position:absolute;right:28px;top:92px;z-index:2;font-family:var(--mono);font-size:10.5px;letter-spacing:.12em;color:var(--soft);
+       text-transform:uppercase;display:flex;flex-direction:column;gap:6px;align-items:flex-end;pointer-events:none;font-variant-numeric:tabular-nums}
+  .hud span{background:rgba(6,7,10,.6);backdrop-filter:blur(6px);border:1px solid var(--line2);border-radius:var(--r);padding:6px 10px}
+  .hud .rec{color:var(--live)}
+  .hud .rec::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--live);margin-right:8px;animation:blink 1.4s infinite}
+  .hud b{color:var(--bone);font-weight:500}
+  @media(max-width:880px){.hud{display:none}header{padding:96px 0 220px}}
+  @media(max-width:520px){.facts{width:auto;max-width:none;display:grid;grid-template-columns:repeat(3,1fr);gap:0;font-size:9.5px;margin-top:40px}
+                          .facts>div{padding:12px 12px}.facts b{font-size:19px}}
+
+  /* ticker */
+  .ticker{background:var(--ink)}
+  .ticker span{font-family:var(--mono);font-style:normal;font-size:12px;letter-spacing:.18em;text-transform:uppercase;padding:16px 24px}
+  .ticker span::after{content:"/";font-size:12px;color:var(--spect);margin-left:48px;opacity:.6}
+
+  /* section heads */
+  .eyebrow{font-family:var(--mono);font-size:11.5px;letter-spacing:.2em;display:flex;align-items:center;gap:14px;color:var(--spect);margin-bottom:22px}
+  .eyebrow::before{counter-increment:sec;content:"0" counter(sec);color:var(--dim);padding-right:14px;border-right:1px solid var(--line2)}
+  h2{font-family:var(--sans);font-weight:600;font-size:clamp(30px,4vw,48px);letter-spacing:-.035em;line-height:1.06;max-width:21ch}
+  .sub{font-size:16.5px;max-width:580px}
+
+  /* work + tiles */
+  .tile,.live-tile,.pal,.player,.lab,.stage{border-radius:6px}
+  .tile{border-color:var(--line2)}
+  .tile .cap{padding:56px 20px 18px}
+  .tile .cap b{font-size:16px;letter-spacing:-.01em}
+  .tile .chip,.live-tile .badge-live{border-radius:var(--r);font-family:var(--mono);font-size:10px;letter-spacing:.14em}
+  .tile .chip::before{content:"● ";color:var(--spect)}
+  .live-tile .badge-live{border-color:rgba(94,224,160,.4);color:var(--live)}
+  .live-tile .badge-live i{background:var(--live);box-shadow:0 0 8px var(--live)}
+  .live-tile{border-color:var(--line2)}
+  .reel-note,.fmt-label,.pay-note,.palettes-head p{font-family:var(--mono);font-size:11px;letter-spacing:.1em}
+  .fmt-label b{color:var(--spect)}
+  .phone{border-radius:28px}.phone video{border-radius:20px}
+  .covers img,.cover img{border-radius:var(--r)}
+
+  /* services */
+  .grid{gap:1px;background:var(--line2);border:1px solid var(--line2);border-radius:6px;overflow:hidden}
+  .card{border:none;border-radius:0;background:var(--ink2);padding:36px 32px;transition:background .3s}
+  .card:hover{background:var(--ink3)}
+  .card .num{font-family:var(--mono);font-size:11.5px;letter-spacing:.14em;color:var(--dim)}
+  .card .num svg{stroke:var(--spect);opacity:1}
+  .card h3{font-size:22px;letter-spacing:-.02em}
+  .card .price-tag{font-family:var(--mono);border-radius:var(--r);font-size:11px}
+  .card li::before{content:"+";font-family:var(--mono)}
+
+  /* pipeline (process) */
+  .steps{border:1px solid var(--line2);border-radius:6px;background:var(--ink2);position:relative}
+  .step{padding:34px 30px 34px}
+  .step + .step{padding-left:30px;border-left:1px solid var(--line2)}
+  .step .n{font-family:var(--mono);font-size:12px;letter-spacing:.14em;color:var(--spect);-webkit-text-stroke:0;margin-bottom:34px;
+           display:flex;align-items:center;gap:12px}
+  .step .n::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--spect),transparent);opacity:.5}
+  .step h3{font-size:20px;letter-spacing:-.015em}
+  @media(max-width:760px){.step,.step + .step{padding:28px 24px;border-left:none;border-bottom:1px solid var(--line2)}.step:last-child{border-bottom:none}}
+
+  /* specs table */
+  .spec-wrap{border:1px solid var(--line2);border-radius:6px;overflow:hidden;background:var(--ink2)}
+  table.spec{width:100%;border-collapse:collapse;font-size:14.5px}
+  .spec th{font-family:var(--mono);font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;font-weight:500;color:var(--dim);
+           text-align:left;padding:14px 22px;background:var(--ink);border-bottom:1px solid var(--line2)}
+  .spec td{padding:18px 22px;border-bottom:1px solid var(--line);color:var(--soft);vertical-align:top}
+  .spec tr:last-child td{border-bottom:none}
+  .spec tbody tr{transition:background .2s}
+  .spec tbody tr:hover{background:var(--ink3)}
+  .spec td:first-child{color:var(--bone);font-weight:600;white-space:nowrap}
+  .spec td.m{font-family:var(--mono);font-size:12.5px;color:var(--spect);white-space:nowrap;font-variant-numeric:tabular-nums}
+  @media(max-width:760px){
+    .spec thead{display:none}
+    .spec,.spec tbody,.spec tr,.spec td{display:block;width:100%}
+    .spec tr{padding:18px 20px;border-bottom:1px solid var(--line)}
+    .spec tr:last-child{border-bottom:none}
+    .spec td{padding:3px 0;border:none;white-space:normal!important}
+    .spec td[data-l]::before{content:attr(data-l) "  ";font-family:var(--mono);font-size:10px;letter-spacing:.14em;color:var(--dim);text-transform:uppercase;display:inline-block;min-width:78px}
+  }
+
+  /* pricing */
+  .price{gap:1px;background:var(--line2);border:1px solid var(--line2);border-radius:6px;overflow:hidden}
+  .tier{border:none;border-radius:0;padding:36px 30px}
+  .tier.feat{box-shadow:none;background:linear-gradient(180deg,#101821,var(--ink2) 60%);position:relative}
+  .tier.feat::before{content:"";position:absolute;left:0;right:0;top:0;height:2px;background:var(--spect)}
+  .tier .badge{top:18px;left:auto;right:20px;border-radius:var(--r);font-family:var(--mono);font-size:9.5px}
+  .tier .name{font-family:var(--mono);font-size:11px;letter-spacing:.18em}
+  .tier .amt{font-family:var(--sans);font-weight:600;font-size:52px;letter-spacing:-.04em}
+  .tier li::before{content:"✓";color:var(--live);font-size:12px}
+  .tier-wide{border-top:1px solid var(--line2);background:linear-gradient(120deg,#15110a,var(--ink2) 60%)}
+  .tier-wide .name{color:var(--ember)}
+  @media(max-width:900px){.price{max-width:none}}
+
+  /* booking + form */
+  form.booking{border-radius:6px;border-color:var(--line2);box-shadow:none}
+  .booking label{font-family:var(--mono);font-size:10.5px;letter-spacing:.14em}
+  .booking input,.booking select,.booking textarea{background:var(--ink);border-radius:var(--r);border-color:var(--line2)}
+  .booking input:focus,.booking select:focus,.booking textarea:focus{box-shadow:0 0 0 3px rgba(159,203,227,.15)}
+  .slots button{font-family:var(--mono);font-size:12.5px;border-radius:var(--r);padding:10px 13px}
+  .book-info li{border-top-color:var(--line2)}
+  .book-info li svg{stroke:var(--spect)}
+
+  /* contact + footer */
+  .contact .mail{font-family:var(--mono);font-size:clamp(15px,2.6vw,22px);border-radius:0}
+  footer{font-family:var(--mono);font-size:11px;letter-spacing:.1em;background:var(--ink)}
+  @media(max-width:820px){.formats{grid-template-columns:minmax(0,1fr)}.player .bar em{min-width:0}}
+  @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 </style>
 
 <script type="application/ld+json">
@@ -425,7 +580,9 @@
       <a href="#work">Work</a>
       <a href="#live">Live</a>
       <a href="#services">Services</a>
+      <a href="#specs">Specs</a>
       <a href="#pricing">Pricing</a>
+      <span class="clock" title="Studio time, Accra (GMT)"><i></i><span id="clock">ACCRA --:--</span></span>
       <a class="nav-cta" href="#book">Book a call</a>
     </div>
   </div>
@@ -433,6 +590,7 @@
 
 <header id="top">
   <div id="hero3d"></div>
+  <div class="grid-bg"></div>
   <div class="wrap">
     <p class="kicker"><i></i> AI · 3D · 2D · Motion — Accra, Ghana</p>
     <h1>We build worlds that <em>move.</em></h1>
@@ -447,6 +605,11 @@
       <div><b>AI</b>Productions</div>
       <div><b>48h</b>Music visuals</div>
     </div>
+  </div>
+  <div class="hud" aria-hidden="true">
+    <span class="rec">Live render</span>
+    <span>TC <b id="tc">00:00:00:00</b></span>
+    <span>Real-time · WebGL · <b id="fps">60</b> fps</span>
   </div>
 </header>
 
@@ -599,25 +762,46 @@
 <section id="process">
   <div class="wrap">
     <p class="eyebrow">How it works</p>
-    <h2>Three steps, nothing to install</h2>
+    <h2>A simple pipeline, nothing to install</h2>
     <p class="sub">Music visuals start the moment we have your track. Animation and AI projects get a timeline on the first call.</p>
     <div class="steps">
       <div class="step">
-        <div class="n">01</div>
+        <div class="n">STAGE 01 · BRIEF</div>
         <h3>You brief</h3>
         <p>Send the track, script, product or references. Not sure what you need? Book a free call and we'll work it out together.</p>
       </div>
       <div class="step">
-        <div class="n">02</div>
+        <div class="n">STAGE 02 · BUILD</div>
         <h3>We build</h3>
         <p>First cut fast: 24–48 hours for music visuals. You get two rounds of changes on every project.</p>
       </div>
       <div class="step">
-        <div class="n">03</div>
+        <div class="n">STAGE 03 · DELIVER</div>
         <h3>You launch</h3>
         <p>Final files in every format you need: vertical, widescreen, square, stills, loops.</p>
       </div>
     </div>
+  </div>
+</section>
+
+<section id="specs">
+  <div class="wrap">
+    <p class="eyebrow">Deliverables</p>
+    <h2>Production-ready files, every format</h2>
+    <p class="sub">Send a WAV or MP3 and the lyrics as text. You get platform-ready masters back, sized for where they'll be played.</p>
+    <div class="spec-wrap">
+      <table class="spec">
+        <thead><tr><th>Deliverable</th><th>Format</th><th>Resolution</th><th>Turnaround</th><th>Made for</th></tr></thead>
+        <tbody>
+          <tr><td data-l="Item">Visualiser</td><td class="m" data-l="Format">MP4 loop</td><td class="m" data-l="Size">1080p · 9:16 + 16:9</td><td class="m" data-l="Time">24 hours</td><td data-l="For">Spotify Canvas, socials</td></tr>
+          <tr><td data-l="Item">Lyric video</td><td class="m" data-l="Format">MP4</td><td class="m" data-l="Size">1080×1920 + 1920×1080</td><td class="m" data-l="Time">48 hours</td><td data-l="For">YouTube, Reels, TikTok</td></tr>
+          <tr><td data-l="Item">Cover art</td><td class="m" data-l="Format">Stills</td><td class="m" data-l="Size">3 concepts</td><td class="m" data-l="Time">5 days</td><td data-l="For">DSP artwork, posters</td></tr>
+          <tr><td data-l="Item">Vertical clips</td><td class="m" data-l="Format">MP4 · burned-in captions</td><td class="m" data-l="Size">1080×1920 × 6</td><td class="m" data-l="Time">5 days</td><td data-l="For">Release-week promo</td></tr>
+          <tr><td data-l="Item">3D · 2D · AI · Live</td><td class="m" data-l="Format">Per project</td><td class="m" data-l="Size">Scoped on call</td><td class="m" data-l="Time">Quoted</td><td data-l="For">Launches, brands, screens</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="reel-note" style="margin-top:18px">Two rounds of changes included on every project.</p>
   </div>
 </section>
 
@@ -809,6 +993,23 @@
       var sub = 'Appointment request: ' + nice + ', ' + slot + ' GMT';
       window.location.href = 'mailto:ixtjay36@gmail.com?subject=' + encodeURIComponent(sub) + '&body=' + encodeURIComponent(body);
     });
+  })();
+</script>
+<script>
+  (function () {
+    var clock = document.getElementById('clock'), tc = document.getElementById('tc'), fpsEl = document.getElementById('fps');
+    function pad(n) { return (n < 10 ? '0' : '') + n; }
+    function tick() { var d = new Date(); clock.textContent = 'ACCRA ' + pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes()) + ' GMT'; }
+    tick(); setInterval(tick, 15000);
+    var t0 = performance.now(), frames = 0, last = t0;
+    function loop(now) {
+      var e = (now - t0) / 1000, f = Math.floor((e % 1) * 24);
+      tc.textContent = '00:' + pad(Math.floor(e / 60) % 60) + ':' + pad(Math.floor(e) % 60) + ':' + pad(f);
+      frames++;
+      if (now - last >= 1000) { fpsEl.textContent = Math.min(120, Math.round(frames * 1000 / (now - last))); frames = 0; last = now; }
+      requestAnimationFrame(loop);
+    }
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) requestAnimationFrame(loop);
   })();
 </script>
 <script src="assets/hero-gl.js" defer></script>

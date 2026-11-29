@@ -84,7 +84,7 @@
     function frame(now) {
       if (st.visible) {
         const { W, H } = st;
-        const b = (now - t0) / beat;
+        const b = Math.max(0, (now - t0) / beat);
         const i = Math.floor(b / 2) % WORDS.length;
         const ph = (b % 2) / 2;                 // 0..1 within a word
         const hit = Math.pow(1 - (b % 1), 6);   // kick on every beat
