@@ -64,3 +64,19 @@ path, a forged webhook signature, over-the-cap orders, a failed auto-send, a `pe
 into `index.js` — Morapay now handles sending the coin itself, which is why the hybrid design
 above exists. That folder is kept only as a fallback if you ever want to bypass Morapay's ramp
 product entirely for a given coin; it is not part of the default flow.
+
+## Deploying without a computer: the Cloudflare web dashboard
+
+If you don't have `wrangler`/a terminal handy, `bundle.js` is this whole Worker as one file,
+built to paste straight into Cloudflare's web dashboard editor. Regenerate it with
+`node build-bundle.js` after any change to the separate files, and check it still behaves
+identically with `node bundle.test.mjs` before you deploy it. The separate files stay the real
+source — never hand-edit `bundle.js`.
+
+Dashboard steps (dash.cloudflare.com, works fine from a phone browser):
+1. **Workers & Pages → KV → Create namespace**, name it `ORDERS`.
+2. **Workers & Pages → Create → Create Worker**, name it (e.g. `uptrade-rates`), deploy the default.
+3. Open it → **Edit code**, select all, delete, paste in the full contents of `bundle.js`, **Deploy**.
+4. **Settings → Variables and Secrets**: add `FIAT`, `MARGIN_PCT`, `MIN_ORDER`, `TOP_N`, `MIN_USD`, `MAX_USD`, `AUTO_CAP_USD`, `ALLOWED_ORIGIN`, `ALERT_URL` as plain text variables (same values as `wrangler.toml` above); add `BYBIT_KEY`, `BYBIT_SECRET`, `MORAPAY_PUBLIC_KEY`, `MORAPAY_SECRET_KEY`, `MORAPAY_WEBHOOK_SECRET` as **encrypted** secrets.
+5. **Settings → Bindings → KV Namespace Bindings**: add one, variable name `ORDERS`, pointed at the namespace from step 1.
+6. Save — the Worker redeploys itself. Its URL is shown at the top of the Worker's page (`https://<name>.<your-subdomain>.workers.dev`).
