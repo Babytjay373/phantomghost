@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Uptrade — Trade crypto and gift cards, straight to you</title>
+<meta name="description" content="Buy and sell crypto and trade gift cards. Get a live estimate, send your request, and get paid straight to your wallet or account.">
+<meta name="theme-color" content="#070A0F">
+<meta name="robots" content="noindex, nofollow"><!-- remove when you launch -->
+<link rel="preload" href="assets/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face{font-family:'Inter';font-style:normal;font-weight:400 600;font-display:swap;src:url(assets/fonts/inter.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+:root{--bg:#070A0F;--bg2:#0D1219;--bg3:#131A24;--line:rgba(255,255,255,.08);--line2:rgba(255,255,255,.16);--tx:#F3F6FA;--soft:#B3BDCB;--dim:#7C8798;
+  --g:#3DF0A5;--v:#7C5CFF;--red:#FF6B7A;--r:12px;--sans:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth;scroll-padding-top:80px}
+body{background:var(--bg);color:var(--tx);font-family:var(--sans);line-height:1.55;-webkit-font-smoothing:antialiased;overflow-x:hidden;
+  background-image:radial-gradient(900px 500px at 85% -10%,rgba(124,92,255,.22),transparent 60%),radial-gradient(700px 420px at 0% 10%,rgba(61,240,165,.12),transparent 60%);background-repeat:no-repeat}
+a{color:inherit;text-decoration:none}
+:focus-visible{outline:2px solid var(--g);outline-offset:3px}
+.wrap{max-width:1120px;margin:0 auto;padding:0 24px}
+.num{font-variant-numeric:tabular-nums}
+/* nav */
+nav{position:sticky;top:0;z-index:50;background:rgba(7,10,15,.8);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.nav-in{display:flex;align-items:center;justify-content:space-between;height:66px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:600;font-size:20px;letter-spacing:-.03em}
+.logo i{width:30px;height:30px;border-radius:9px;background:linear-gradient(135deg,var(--g),var(--v));display:grid;place-items:center}
+.logo svg{width:16px;height:16px;stroke:#06110C;stroke-width:3;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.links{display:flex;align-items:center;gap:28px;font-size:14px;color:var(--soft)}
+.links a:hover{color:var(--tx)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;font:inherit;font-weight:600;font-size:15px;border:none;border-radius:10px;padding:13px 22px;cursor:pointer;transition:.2s}
+.btn-g{background:var(--g);color:#05110B}.btn-g:hover{box-shadow:0 0 0 4px rgba(61,240,165,.2);transform:translateY(-1px)}
+.btn-o{background:transparent;color:var(--tx);border:1px solid var(--line2)}.btn-o:hover{border-color:var(--tx)}
+.menu{display:none;background:none;border:1px solid var(--line2);color:var(--tx);width:42px;height:42px;border-radius:10px;cursor:pointer;font-size:18px}
+@media(max-width:820px){.menu{display:block}.links{display:none;position:absolute;top:66px;left:0;right:0;flex-direction:column;align-items:stretch;gap:0;background:var(--bg2);border-bottom:1px solid var(--line);padding:8px 24px 18px}
+ .links a{padding:14px 0;border-bottom:1px solid var(--line)}nav.open .links{display:flex}.links .btn{margin-top:14px}}
+/* hero */
+.hero{padding:72px 0 56px;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:56px;align-items:start}
+.pill{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--soft);border:1px solid var(--line2);border-radius:99px;padding:7px 14px;margin-bottom:22px;background:rgba(255,255,255,.03)}
+.pill i{width:7px;height:7px;border-radius:50%;background:var(--g);box-shadow:0 0 10px var(--g)}
+h1{font-size:clamp(40px,5.6vw,68px);line-height:1.02;letter-spacing:-.045em;font-weight:600}
+h1 span{background:linear-gradient(90deg,var(--g),#8FE9FF 60%,var(--v));-webkit-background-clip:text;background-clip:text;color:transparent}
+.lede{margin-top:22px;font-size:18px;color:var(--soft);max-width:520px}
+.cta{margin-top:32px;display:flex;gap:12px;flex-wrap:wrap}
+.trust{margin-top:36px;display:flex;gap:10px 26px;flex-wrap:wrap;font-size:13.5px;color:var(--dim)}
+.trust span::before{content:"✓";color:var(--g);margin-right:8px}
+@media(max-width:940px){.hero{grid-template-columns:1fr;gap:40px;padding-top:44px}}
+/* trade card */
+.card{background:linear-gradient(180deg,var(--bg3),var(--bg2));border:1px solid var(--line2);border-radius:20px;padding:22px;box-shadow:0 40px 100px -40px rgba(124,92,255,.5)}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:4px;margin-bottom:20px}
+.tabs button{font:inherit;font-weight:600;font-size:14px;background:none;border:none;color:var(--soft);padding:11px 6px;border-radius:9px;cursor:pointer;transition:.2s}
+.tabs button[aria-selected=true]{background:var(--bg3);color:var(--tx);box-shadow:0 0 0 1px var(--line2)}
+label.l{display:block;font-size:12.5px;color:var(--dim);margin:14px 0 7px;font-weight:500}
+.f{width:100%;background:var(--bg);border:1px solid var(--line2);border-radius:10px;color:var(--tx);font:inherit;font-size:16px;padding:13px 14px;outline:none;transition:.2s}
+.f:focus{border-color:var(--g);box-shadow:0 0 0 3px rgba(61,240,165,.14)}
+select.f{appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--dim) 50%),linear-gradient(135deg,var(--dim) 50%,transparent 50%);background-position:calc(100% - 20px) 55%,calc(100% - 14px) 55%;background-size:6px 6px;background-repeat:no-repeat;padding-right:38px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.est{margin-top:16px;padding:16px;border-radius:12px;background:rgba(61,240,165,.07);border:1px solid rgba(61,240,165,.22)}
+.est small{display:block;font-size:12.5px;color:var(--dim)}
+.est b{display:block;font-size:28px;letter-spacing:-.03em;font-weight:600;margin-top:2px}
+.est em{font-style:normal;font-size:12.5px;color:var(--dim)}
+.hint{font-size:12.5px;color:var(--dim);margin-top:7px}
+.hint.bad{color:var(--red)}.hint.ok{color:var(--g)}
+.warn{margin-top:14px;font-size:12.5px;color:#E9C46A;border:1px solid rgba(233,196,106,.3);background:rgba(233,196,106,.06);border-radius:10px;padding:10px 12px}
+.go{width:100%;margin-top:18px;padding:15px}
+.msg{margin-top:12px;font-size:13.5px;min-height:1em;color:var(--red)}
+.msg.info{color:var(--soft);border:1px solid var(--line2);border-radius:10px;padding:12px;background:var(--bg)}
+.alt{margin-top:10px;display:flex;gap:8px;flex-wrap:wrap}
+[hidden]{display:none!important}
+/* ticker */
+.prices{border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:rgba(13,18,25,.6)}
+.prices .wrap{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
+.p{padding:18px 16px;border-left:1px solid var(--line)}.p:first-child{border-left:none;padding-left:0}
+.p b{font-size:13px;font-weight:600;color:var(--soft);display:block}.p span{font-size:20px;font-weight:600;letter-spacing:-.02em}
+.p em{font-style:normal;font-size:13px;margin-left:8px}.up{color:var(--g)}.dn{color:var(--red)}
+@media(max-width:820px){.prices .wrap{grid-template-columns:repeat(2,1fr)}.p{border-left:none;padding-left:0;border-top:1px solid var(--line)}.p:nth-child(-n+2){border-top:none}}
+/* sections */
+section{padding:92px 0}
+.eyebrow{font-size:13px;font-weight:600;color:var(--g);letter-spacing:.04em;margin-bottom:14px}
+h2{font-size:clamp(30px,4vw,44px);line-height:1.08;letter-spacing:-.04em;font-weight:600;max-width:20ch}
+.sub{margin-top:14px;color:var(--soft);font-size:17px;max-width:560px}
+.steps{margin-top:44px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.step{background:var(--bg2);border:1px solid var(--line);border-radius:16px;padding:26px}
+.step i{font-style:normal;font-size:13px;color:var(--g);font-weight:600}
+.step h3{font-size:19px;margin:14px 0 8px;letter-spacing:-.02em}.step p{color:var(--soft);font-size:15px}
+.cards{margin-top:40px;display:flex;flex-wrap:wrap;gap:10px}
+.chip{border:1px solid var(--line2);background:var(--bg2);border-radius:99px;padding:11px 18px;font-size:14.5px;color:var(--soft)}
+.note{margin-top:22px;color:var(--dim);font-size:14px;max-width:62ch}
+.safe{margin-top:40px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.safe div{border:1px solid var(--line);background:var(--bg2);border-radius:16px;padding:24px}
+.safe b{display:block;font-size:17px;letter-spacing:-.01em;margin-bottom:6px}.safe p{color:var(--soft);font-size:15px}
+@media(max-width:820px){.steps,.safe{grid-template-columns:1fr}section{padding:68px 0}}
+.faq{margin-top:36px;max-width:780px;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--bg2)}
+.faq details{border-bottom:1px solid var(--line)}.faq details:last-child{border-bottom:none}
+.faq summary{list-style:none;cursor:pointer;padding:20px 22px;font-weight:600;display:flex;justify-content:space-between;gap:16px}
+.faq summary::-webkit-details-marker{display:none}.faq summary::after{content:"+";color:var(--g);font-size:20px;transition:.25s}
+.faq details[open] summary::after{transform:rotate(45deg)}
+.faq p{padding:0 22px 20px;color:var(--soft);font-size:15px}
+footer{border-top:1px solid var(--line);padding:40px 0;color:var(--dim);font-size:13px}
+footer p{max-width:80ch;margin-top:12px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<nav id="nav"><div class="wrap nav-in">
+  <a class="logo" href="#top"><i><svg viewBox="0 0 24 24"><path d="M5 15l7-7 7 7"/></svg></i>Uptrade</a>
+  <button class="menu" id="menu" aria-label="Menu" aria-expanded="false">☰</button>
+  <div class="links" id="links">
+    <a href="#how">How it works</a><a href="#cards">Gift cards</a><a href="#safety">Safety</a><a href="#faq">FAQ</a>
+    <a class="btn btn-g" href="#trade">Start a trade</a>
+  </div>
+</div></nav>
+
+<main id="top">
+<div class="wrap hero">
+  <div>
+    <p class="pill"><i></i>Crypto and gift cards, one place</p>
+    <h1>Trade crypto and gift cards. <span>Paid straight to you.</span></h1>
+    <p class="lede">Buy and sell coins, or turn gift cards into cash or crypto. See a live estimate, send your request in a minute, and we confirm every trade with you before any money moves.</p>
+    <div class="cta"><a class="btn btn-g" href="#trade">Start a trade</a><a class="btn btn-o" href="#how">How it works</a></div>
+    <div class="trust"><span>No hidden steps</span><span>Quote confirmed before you pay</span><span>We never ask for your seed phrase</span></div>
+  </div>
+
+  <div class="card" id="trade">
+    <div class="tabs" role="tablist" aria-label="Trade type">
+      <button role="tab" id="t-buy" aria-selected="true" data-m="buy">Buy crypto</button>
+      <button role="tab" id="t-sell" aria-selected="false" data-m="sell">Sell crypto</button>
+      <button role="tab" id="t-gift" aria-selected="false" data-m="gift">Gift cards</button>
+    </div>
+    <form id="form" novalidate>
+      <!-- buy / sell -->
+      <div data-for="buy sell">
+        <label class="l" for="coin">Coin</label>
+        <select class="f" id="coin"></select>
+        <label class="l" for="amt" id="amt-l">You pay (USD)</label>
+        <input class="f num" id="amt" inputmode="decimal" placeholder="100" autocomplete="off">
+        <div class="est" aria-live="polite"><small id="est-l">You receive (estimate)</small><b class="num" id="est-v">—</b><em id="est-n">Enter an amount</em></div>
+      </div>
+      <div data-for="buy">
+        <label class="l" for="wallet">Your wallet address</label>
+        <input class="f" id="wallet" placeholder="Paste your address" autocomplete="off" spellcheck="false">
+        <p class="hint" id="wallet-h">Double-check the address and network. Crypto sent to a wrong address can't be recovered.</p>
+      </div>
+      <div data-for="sell">
+        <label class="l" for="payout">How do you want to be paid?</label>
+        <select class="f" id="payout"><option>Mobile money</option><option>Bank transfer</option><option>Stablecoin wallet</option></select>
+      </div>
+      <!-- gift cards -->
+      <div data-for="gift" hidden>
+        <label class="l" for="brand">Gift card</label>
+        <select class="f" id="brand"></select>
+        <div class="row2">
+          <div><label class="l" for="gval">Card value</label><input class="f num" id="gval" inputmode="decimal" placeholder="100"></div>
+          <div><label class="l" for="gcur">Currency</label><select class="f" id="gcur"><option>USD</option><option>GBP</option><option>EUR</option><option>CAD</option><option>Other</option></select></div>
+        </div>
+        <label class="l" for="gtype">Card type</label>
+        <select class="f" id="gtype"><option>Physical card</option><option>E-code / digital</option></select>
+        <label class="l" for="gpay">Get paid in</label>
+        <select class="f" id="gpay"><option>Mobile money</option><option>Bank transfer</option><option>Bitcoin</option><option>USDT</option></select>
+        <p class="warn">Never type or paste your card code here. We'll ask for it in private chat only after you accept a quote.</p>
+      </div>
+      <label class="l" for="who">Your name</label>
+      <input class="f" id="who" autocomplete="name">
+      <label class="l" for="reach">Email or WhatsApp</label>
+      <input class="f" id="reach" autocomplete="email">
+      <button class="btn btn-g go" type="submit" id="go">Request quote</button>
+      <p class="msg" id="msg" role="alert"></p>
+      <div class="alt" id="alt"></div>
+    </form>
+  </div>
+</div>
+
+<div class="prices" aria-label="Live prices"><div class="wrap" id="prices"></div></div>
+
+<section id="how"><div class="wrap">
+  <p class="eyebrow">How it works</p><h2>From request to paid, in three steps</h2>
+  <p class="sub">No account to create. You tell us what you want to trade and we handle the rest in chat.</p>
+  <div class="steps">
+    <div class="step"><i>01</i><h3>Tell us the trade</h3><p>Pick buy, sell or gift card, enter the amount and your details. The estimate updates live.</p></div>
+    <div class="step"><i>02</i><h3>Confirm your quote</h3><p>We reply with a final rate. Nothing moves until you say yes, so there are no surprises.</p></div>
+    <div class="step"><i>03</i><h3>Get paid straight to you</h3><p>Coins go to your wallet. Cash goes to your mobile money or bank. Gift card trades are paid once the card is verified.</p></div>
+  </div>
+</div></section>
+
+<section id="cards"><div class="wrap">
+  <p class="eyebrow">Gift cards</p><h2>Turn gift cards into cash or crypto</h2>
+  <p class="sub">We trade the popular cards. Not listed? Ask, and we'll tell you honestly if we can.</p>
+  <div class="cards" id="brands"></div>
+  <p class="note">Rates depend on the card, its value, its country and whether it's physical or digital, so every trade gets a personal quote before you send anything.</p>
+</div></section>
+
+<section id="safety"><div class="wrap">
+  <p class="eyebrow">Safety</p><h2>Built so you stay in control</h2>
+  <div class="safe">
+    <div><b>We never ask for your seed phrase</b><p>Anyone who asks for your recovery phrase or private keys is trying to steal from you. We never will.</p></div>
+    <div><b>Quote first, then trade</b><p>You see the final rate and agree to it before sending a coin or a card.</p></div>
+    <div><b>Wallet address check</b><p>We check the format of your address and network before you send a request, to catch typos early.</p></div>
+    <div><b>Legitimate cards only</b><p>We only trade gift cards you obtained legitimately. Cards from scams or stolen funds are refused and may be reported.</p></div>
+  </div>
+</div></section>
+
+<section id="faq"><div class="wrap">
+  <p class="eyebrow">FAQ</p><h2>Quick answers</h2>
+  <div class="faq">
+    <details><summary>Is the price on the page final?</summary><p>No. It's a live market estimate to help you decide. Your final rate is the quote we confirm with you.</p></details>
+    <details><summary>Do I need to create an account?</summary><p>No. Send a request and we continue in email or WhatsApp.</p></details>
+    <details><summary>Which coins can I trade?</summary><p>Bitcoin, Ethereum, USDT, Solana and BNB to start. Ask us if you need another.</p></details>
+    <details><summary>Is it safe to send my gift card code?</summary><p>Only after you've accepted a quote, and only in private chat with us. Never post a card code on a public page or in a public message.</p></details>
+    <details><summary>How am I paid?</summary><p>To your wallet for crypto buys, and to mobile money, bank or a stablecoin wallet for sells and gift cards.</p></details>
+  </div>
+</div></section>
+</main>
+
+<footer><div class="wrap">
+  <a class="logo" href="#top"><i><svg viewBox="0 0 24 24"><path d="M5 15l7-7 7 7"/></svg></i>Uptrade</a>
+  <p>Prices shown are market estimates and not an offer. Crypto is volatile and you can lose money. Only trade what you can afford to lose. Check the rules that apply to you before trading.</p>
+  <p>© <span id="y"></span> Uptrade. All rights reserved.</p>
+</div></footer>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
