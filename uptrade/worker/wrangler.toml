@@ -1,11 +1,25 @@
 name = "uptrade-rates"
-main = "rates.js"
+main = "index.js"
 compatibility_date = "2025-01-01"
+
+[[kv_namespaces]]
+binding = "ORDERS"
+id = "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"   # create with: wrangler kv namespace create ORDERS
 
 [vars]
 FIAT = "GHS"            # your local currency code on Bybit P2P (GHS, NGN, KES ...)
 MARGIN_PCT = "0.5"      # your margin, in percent, applied on top of the Bybit P2P reference rate
-MIN_ORDER = "10"        # ignore adverts whose max order is below this (in fiat) — low because orders here start around $3
+MIN_ORDER = "10"        # ignore Bybit adverts whose max order is below this (in fiat)
 TOP_N = "5"             # median of the best N adverts
-ALLOWED_ORIGIN = "https://YOUR-DOMAIN"   # your site's address
-# Secrets (run once):  wrangler secret put BYBIT_KEY   and   wrangler secret put BYBIT_SECRET
+MIN_USD = "3"           # smallest order you accept
+MAX_USD = "500"         # largest order you accept
+AUTO_CAP_USD = "30"     # orders at or below this are paid out with no human involved — start low, raise once proven
+ALLOWED_ORIGIN = "https://phantomghost.online"
+ALERT_URL = "https://ntfy.sh/REPLACE-WITH-YOUR-OWN-SECRET-TOPIC-NAME"   # pick a long, hard-to-guess topic name
+
+# Secrets (run once, never put these here):
+#   wrangler secret put BYBIT_KEY
+#   wrangler secret put BYBIT_SECRET
+#   wrangler secret put PAYSTACK_SECRET_KEY      (from your Paystack dashboard, Settings -> API Keys)
+#   wrangler secret put PAYOUT_SERVICE_URL        (where your payout-service is reachable, e.g. https://payout.yourdomain.com/payout)
+#   wrangler secret put PAYOUT_SHARED_SECRET      (a long random string you also put in payout-service/.env)

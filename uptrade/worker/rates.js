@@ -85,21 +85,6 @@ export async function getRates(env) {
   return out;
 }
 
-export default {
-  async fetch(req, env, ctx) {
-    var cors = { "Access-Control-Allow-Origin": env.ALLOWED_ORIGIN || "*", "Access-Control-Allow-Methods": "GET", "Vary": "Origin" };
-    if (req.method === "OPTIONS") return new Response(null, { headers: cors });
-    var url = new URL(req.url);
-    if (url.pathname !== "/rates") return new Response("Not found", { status: 404, headers: cors });
-    var cache = caches.default, hit = await cache.match(req);
-    if (hit) return hit;
-    try {
-      var data = await getRates(env);
-      var res = new Response(JSON.stringify(data), { headers: Object.assign({ "Content-Type": "application/json", "Cache-Control": "public, max-age=30" }, cors) });
-      ctx.waitUntil(cache.put(req, res.clone()));
-      return res;
-    } catch (e) {
-      return new Response(JSON.stringify({ error: "rates unavailable" }), { status: 503, headers: Object.assign({ "Content-Type": "application/json" }, cors) });
-    }
-  }
-};
+/* The deployed entry point is index.js, which wires this into /rates plus the order/payout routes.
+   rates.js stays request-handler-free so its pure functions (and getRates) can be unit tested with
+   no mock Request/Response plumbing. */
