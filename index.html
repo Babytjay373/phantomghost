@@ -506,6 +506,17 @@
   /* contact + footer */
   .contact .mail{font-family:var(--mono);font-size:clamp(15px,2.6vw,22px);border-radius:0}
   footer{font-family:var(--mono);font-size:11px;letter-spacing:.1em;background:var(--ink)}
+
+  /* toolkit */
+  .tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--line2);border:1px solid var(--line2);border-radius:6px;overflow:hidden}
+  .tool{background:var(--ink2);padding:30px 26px;display:flex;flex-direction:column;gap:10px;transition:background .3s}
+  .tool:hover{background:var(--ink3)}
+  .tool .role{font-family:var(--mono);font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--spect)}
+  .tool h3{font-size:22px;font-weight:600;letter-spacing:-.02em}
+  .tool p{font-size:14px;color:#9E9C96;line-height:1.6}
+  .tool .use{margin-top:auto;padding-top:14px;min-height:calc(2.9em + 14px);border-top:1px solid var(--line);font-family:var(--mono);font-size:11px;letter-spacing:.08em;color:var(--dim)}
+  @media(max-width:980px){.tools{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  @media(max-width:520px){.tools{grid-template-columns:1fr}}
   @media(max-width:820px){.formats{grid-template-columns:minmax(0,1fr)}.player .bar em{min-width:0}}
   @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 </style>
@@ -580,6 +591,7 @@
       <a href="#work">Work</a>
       <a href="#live">Live</a>
       <a href="#services">Services</a>
+      <a href="#tools">Tools</a>
       <a href="#specs">Specs</a>
       <a href="#pricing">Pricing</a>
       <span class="clock" title="Studio time, Accra (GMT)"><i></i><span id="clock">ACCRA --:--</span></span>
@@ -755,6 +767,20 @@
       <figure class="cover"><img src="assets/work/cover-1.jpg" alt="Cover concept: WHOLE CITY KNOWS in bold type over red light" loading="lazy"><div class="fmt-label"><span>Cover · concept A</span></div></figure>
       <figure class="cover"><img src="assets/work/cover-2.jpg" alt="Cover concept: Midnight Frequency with a glowing ring" loading="lazy"><div class="fmt-label"><span>Cover · concept B</span></div></figure>
       <figure class="cover"><img src="assets/work/cover-3.jpg" alt="Cover concept: SAY MY NAME TWICE over amber light" loading="lazy"><div class="fmt-label"><span>Cover · concept C</span></div></figure>
+    </div>
+  </div>
+</section>
+
+<section id="tools">
+  <div class="wrap">
+    <p class="eyebrow">Toolkit</p>
+    <h2>Industry-standard software, end to end</h2>
+    <p class="sub">The same tools used in professional studios, so your files, formats and handoffs work with any team.</p>
+    <div class="tools">
+      <div class="tool"><span class="role">3D</span><h3>Blender</h3><p>Modelling, lighting and ray-traced rendering for product spins, logo reveals and stylised scenes.</p><span class="use">Modelling · Lighting · Rendering</span></div>
+      <div class="tool"><span class="role">Motion</span><h3>After Effects</h3><p>Motion graphics, kinetic type and compositing for lyric videos, visualisers and animated social content.</p><span class="use">Motion graphics · Compositing</span></div>
+      <div class="tool"><span class="role">Edit &amp; grade</span><h3>DaVinci Resolve</h3><p>Editing, colour grading and final delivery in every format you need, from vertical to widescreen.</p><span class="use">Edit · Colour · Delivery</span></div>
+      <div class="tool"><span class="role">Live web</span><h3>three.js</h3><p>Real-time 3D and interactive motion that runs in the browser for websites, launches and live screens.</p><span class="use">WebGL · Real-time · Interactive</span></div>
     </div>
   </div>
 </section>
