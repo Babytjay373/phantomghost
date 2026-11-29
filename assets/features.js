@@ -35,6 +35,7 @@
   if (dlg && typeof dlg.showModal === "function") {
     var body = $(".v-body", dlg), title = $(".v-title", dlg);
     tiles.forEach(function (t) {
+      if (t.hasAttribute("data-live")) return;
       t.tabIndex = 0; t.setAttribute("role", "button"); t.setAttribute("aria-label", "View " + ($("b", t) || {}).textContent + " fullscreen");
       function open() {
         var v = $("video", t), im = $("img", t), el;
