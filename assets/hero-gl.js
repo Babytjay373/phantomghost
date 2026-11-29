@@ -126,7 +126,7 @@ void main(){
         uM = gl.getUniformLocation(prog, "M"), uW = gl.getUniformLocation(prog, "WIDE");
 
   // render below native resolution; the scene is soft, and this keeps phones smooth
-  let scale = Math.min(window.devicePixelRatio || 1, 1.5) * 0.75;
+  let scale = Math.min(window.devicePixelRatio || 1, 2) * 0.9;
   function resize() {
     const r = host.getBoundingClientRect();
     cv.width = Math.max(1, Math.round(r.width * scale));
