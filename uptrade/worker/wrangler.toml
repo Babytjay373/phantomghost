@@ -1,0 +1,11 @@
+name = "uptrade-rates"
+main = "rates.js"
+compatibility_date = "2025-01-01"
+
+[vars]
+FIAT = "GHS"            # your local currency code on Bybit P2P (GHS, NGN, KES ...)
+MARGIN_PCT = "0.5"      # your margin, in percent, applied on top of the Bybit P2P reference rate
+MIN_ORDER = "10"        # ignore adverts whose max order is below this (in fiat) — low because orders here start around $3
+TOP_N = "5"             # median of the best N adverts
+ALLOWED_ORIGIN = "https://YOUR-DOMAIN"   # your site's address
+# Secrets (run once):  wrangler secret put BYBIT_KEY   and   wrangler secret put BYBIT_SECRET

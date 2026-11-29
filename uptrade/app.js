@@ -1,0 +1,119 @@
+/* Uptrade — buy-only front end. No backend: requests open the visitor's email or WhatsApp, pre-filled.
+   The displayed rate comes from CFG.ratesUrl (see worker/README.md) and already includes your margin. */
+(function () {
+  "use strict";
+  var CFG = window.UPTRADE || {};
+  var MIN = CFG.minUsd || 3, MAX = CFG.maxUsd || 500;
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+
+  var COINS = [
+    { k: "usdt", sym: "USDT", name: "Tether", net: "TRON (TRC-20)", re: /^T[1-9A-HJ-NP-Za-km-z]{33}$/ },
+    { k: "usdt", sym: "USDT", name: "Tether", net: "Ethereum (ERC-20)", re: /^0x[a-fA-F0-9]{40}$/ },
+    { k: "ltc", sym: "LTC", name: "Litecoin", net: "Litecoin", re: /^(ltc1[a-z0-9]{25,60}|[LM][a-km-zA-HJ-NP-Z1-9]{26,33})$/ },
+    { k: "btc", sym: "BTC", name: "Bitcoin", net: "Bitcoin", re: /^(bc1[a-z0-9]{25,60}|[13][a-km-zA-HJ-NP-Z1-9]{25,34})$/ }
+  ];
+  var rates = null, fetchedAt = 0;
+
+  var coinSel = $("#coin");
+  COINS.forEach(function (c, i) { var o = document.createElement("option"); o.value = i; o.textContent = c.name + " (" + c.sym + ") — " + c.net; coinSel.appendChild(o); });
+  $("#y").textContent = new Date().getFullYear();
+  $("#amt").min = MIN; $("#amt").max = MAX; $("#amt").placeholder = String(MIN);
+  $("#amt-range").textContent = "Between $" + MIN + " and $" + MAX + ".";
+
+  var nav = $("#nav"), menu = $("#menu");
+  menu.addEventListener("click", function () { var o = nav.classList.toggle("open"); menu.setAttribute("aria-expanded", o); });
+  $$("#links a").forEach(function (a) { a.addEventListener("click", function () { nav.classList.remove("open"); menu.setAttribute("aria-expanded", "false"); }); });
+
+  /* live rates */
+  function fiat() { return (rates && rates.fiat) || CFG.fiat || "GHS"; }
+  function f2(n) { return n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function renderTicker() {
+    var rows = [["usdt", "USDT"], ["ltc", "Litecoin"], ["btc", "Bitcoin"]], html = "";
+    rows.forEach(function (r) {
+      var q = rates && rates[r[0]];
+      html += '<div class="p"><b>' + r[1] + '</b><span class="num">' + (q ? fiat() + " " + f2(q.buy) : "—") + "</span></div>";
+    });
+    $("#prices").innerHTML = html;
+  }
+  function loadRates() {
+    if (!CFG.ratesUrl) { renderTicker(); estimate(); return; }
+    fetch(CFG.ratesUrl)
+      .then(function (r) { if (!r.ok) throw 0; return r.json(); })
+      .then(function (d) { if (d.error) throw 0; rates = d; fetchedAt = Date.now(); renderTicker(); estimate(); })
+      .catch(function () { rates = null; renderTicker(); estimate(); });
+  }
+  renderTicker(); loadRates(); setInterval(loadRates, 30000);
+  setInterval(function () { if (rates) estimate(); }, 5000);
+
+  /* amount + estimate */
+  function num(v) { var n = parseFloat(String(v).replace(/,/g, "")); return isFinite(n) ? n : NaN; }
+  function checkAmount() {
+    var a = num($("#amt").value), h = $("#amt-h");
+    if (!$("#amt").value.trim()) { h.className = "hint"; h.textContent = ""; return null; }
+    if (!isFinite(a) || a < MIN || a > MAX) {
+      h.className = "hint bad"; h.textContent = "Enter an amount between $" + MIN + " and $" + MAX + ".";
+      return null;
+    }
+    h.className = "hint"; h.textContent = "";
+    return a;
+  }
+  function estimate() {
+    var c = COINS[+coinSel.value], q = rates && rates[c.k], a = checkAmount(), v = $("#est-v"), n = $("#est-n");
+    if (!CFG.ratesUrl) { v.textContent = "—"; n.textContent = "Live rates aren't connected yet. Set ratesUrl in config.js."; return; }
+    if (!q) { v.textContent = "—"; n.textContent = "Live rate unavailable right now. Request a quote and we'll reply directly."; return; }
+    var age = Math.max(0, Math.round((Date.now() - fetchedAt) / 1000));
+    var line = "Rate: 1 " + c.sym + " = " + fiat() + " " + f2(q.buy) + ". Updated " + age + "s ago. Final rate is confirmed in chat.";
+    if (!a) { v.textContent = "—"; n.textContent = line; return; }
+    var fiatPerUsd = rates.fiatPerUsd;                // USDT's own P2P rate doubles as the fiat-per-dollar rate
+    v.textContent = fiatPerUsd
+      ? ((a * fiatPerUsd) / q.buy).toLocaleString("en-US", { maximumFractionDigits: c.sym === "BTC" ? 8 : 6 }) + " " + c.sym
+      : "Quoted in chat";
+    n.textContent = line;
+  }
+  coinSel.addEventListener("change", function () { estimate(); validateWallet(true); });
+  $("#amt").addEventListener("input", estimate);
+
+  /* wallet validation */
+  function validateWallet(soft) {
+    var w = $("#wallet").value.trim(), h = $("#wallet-h"), c = COINS[+coinSel.value];
+    if (!w) { h.className = "hint"; h.textContent = "Double-check the address and network. Crypto sent to a wrong address can't be recovered."; return !soft ? false : true; }
+    var ok = c.re.test(w);
+    h.className = "hint " + (ok ? "ok" : "bad");
+    h.textContent = ok ? "Looks like a valid " + c.net + " address. Still double-check it." : "This doesn't look like a " + c.net + " address. Check the coin and network.";
+    return ok;
+  }
+  $("#wallet").addEventListener("input", function () { validateWallet(true); });
+
+  /* submit -> email / whatsapp */
+  function say(t, info) { var m = $("#msg"); m.textContent = t; m.className = "msg" + (info ? " info" : ""); }
+  $("#form").addEventListener("submit", function (e) {
+    e.preventDefault();
+    $("#alt").innerHTML = "";
+    var who = $("#who").value.trim(), reach = $("#reach").value.trim();
+    if (!who || !reach) return say("Add your name and how to reach you.");
+    var c = COINS[+coinSel.value], a = checkAmount();
+    if (!a) return say("Enter an amount between $" + MIN + " and $" + MAX + ".");
+    var w = $("#wallet").value.trim();
+    if (!w) return say("Paste your wallet address.");
+    if (!validateWallet()) return say("Fix the wallet address first. It doesn't match the " + c.net + " network.");
+    var q = rates && rates[c.k];
+    var subj = "Buy " + c.sym + ": $" + a;
+    var lines = ["Trade: Buy crypto", "Coin: " + c.name + " (" + c.sym + ")", "Network: " + c.net,
+      "Amount: $" + a + " USD", "Rate shown: " + (q ? fiat() + " " + f2(q.buy) + " per " + c.sym : "n/a"), "Wallet: " + w];
+    var body = "Hi Uptrade,\n\nI'd like a quote.\n\n" + lines.join("\n") + "\n\nName: " + who + "\nContact: " + reach + "\n";
+    var any = false, alt = $("#alt");
+    if (CFG.contactEmail) {
+      any = true;
+      window.location.href = "mailto:" + CFG.contactEmail + "?subject=" + encodeURIComponent(subj) + "&body=" + encodeURIComponent(body);
+      say("Opening your email app. Just press send and we'll reply with your quote.", true);
+    }
+    if (CFG.whatsapp) {
+      any = true;
+      var a2 = document.createElement("a"); a2.className = "btn btn-o"; a2.target = "_blank"; a2.rel = "noopener";
+      a2.href = "https://wa.me/" + String(CFG.whatsapp).replace(/\D/g, "") + "?text=" + encodeURIComponent(body);
+      a2.textContent = "Send on WhatsApp instead"; alt.appendChild(a2);
+    }
+    if (!any) say("Demo mode: add your contact email (and optionally WhatsApp) in config.js to receive requests.", true);
+  });
+})();

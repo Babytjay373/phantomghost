@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Uptrade — Buy USDT, Litecoin and Bitcoin</title>
+<meta name="description" content="Buy USDT, Litecoin and Bitcoin from $3 to $500, paid straight to your wallet. See the live rate, send your details, and get a confirmed quote in minutes.">
+<meta name="theme-color" content="#070A0F">
+<meta name="robots" content="index, follow">
+<link rel="canonical" href="https://phantomghost.online/uptrade/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://phantomghost.online/uptrade/">
+<meta property="og:site_name" content="Uptrade">
+<meta property="og:title" content="Uptrade — Buy USDT, Litecoin and Bitcoin">
+<meta property="og:description" content="Buy USDT, Litecoin and Bitcoin from $3 to $500, paid straight to your wallet.">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Uptrade — Buy USDT, Litecoin and Bitcoin">
+<meta name="twitter:description" content="Buy USDT, Litecoin and Bitcoin from $3 to $500, paid straight to your wallet.">
+<link rel="preload" href="assets/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face{font-family:'Inter';font-style:normal;font-weight:400 600;font-display:swap;src:url(assets/fonts/inter.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+:root{--bg:#070A0F;--bg2:#0D1219;--bg3:#131A24;--line:rgba(255,255,255,.08);--line2:rgba(255,255,255,.16);--tx:#F3F6FA;--soft:#B3BDCB;--dim:#7C8798;
+  --g:#3DF0A5;--v:#7C5CFF;--red:#FF6B7A;--r:12px;--sans:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;color-scheme:dark}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth;scroll-padding-top:76px}
+body{background:var(--bg);color:var(--tx);font-family:var(--sans);line-height:1.55;-webkit-font-smoothing:antialiased;overflow-x:hidden;
+  background-image:radial-gradient(900px 500px at 85% -10%,rgba(124,92,255,.2),transparent 60%),radial-gradient(700px 420px at 0% 10%,rgba(61,240,165,.1),transparent 60%);background-repeat:no-repeat}
+a{color:inherit;text-decoration:none}
+:focus-visible{outline:2px solid var(--g);outline-offset:3px}
+.wrap{max-width:1040px;margin:0 auto;padding:0 24px}
+.num{font-variant-numeric:tabular-nums}
+nav{position:sticky;top:0;z-index:50;background:rgba(7,10,15,.82);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.nav-in{display:flex;align-items:center;justify-content:space-between;height:64px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:600;font-size:19px;letter-spacing:-.03em}
+.logo i{width:28px;height:28px;border-radius:9px;background:linear-gradient(135deg,var(--g),var(--v));display:grid;place-items:center}
+.logo svg{width:15px;height:15px;stroke:#06110C;stroke-width:3;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.links{display:flex;align-items:center;gap:26px;font-size:14px;color:var(--soft)}
+.links a:hover{color:var(--tx)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;font:inherit;font-weight:600;font-size:15px;border:none;border-radius:10px;padding:13px 22px;cursor:pointer;transition:.2s}
+.btn-g{background:var(--g);color:#05110B}.btn-g:hover{box-shadow:0 0 0 4px rgba(61,240,165,.2);transform:translateY(-1px)}
+.btn-o{background:transparent;color:var(--tx);border:1px solid var(--line2)}.btn-o:hover{border-color:var(--tx)}
+.menu{display:none;background:none;border:1px solid var(--line2);color:var(--tx);width:40px;height:40px;border-radius:10px;cursor:pointer;font-size:17px}
+@media(max-width:640px){.menu{display:block}.links{display:none;position:absolute;top:64px;left:0;right:0;flex-direction:column;align-items:stretch;gap:0;background:var(--bg2);border-bottom:1px solid var(--line);padding:8px 24px 18px}
+ .links a{padding:14px 0;border-bottom:1px solid var(--line)}nav.open .links{display:flex}.links .btn{margin-top:14px}}
+.hero{padding:60px 0 20px;text-align:center}
+.pill{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--soft);border:1px solid var(--line2);border-radius:99px;padding:7px 14px;margin-bottom:20px;background:rgba(255,255,255,.03)}
+.pill i{width:7px;height:7px;border-radius:50%;background:var(--g);box-shadow:0 0 10px var(--g)}
+h1{font-size:clamp(32px,5.4vw,52px);line-height:1.05;letter-spacing:-.04em;font-weight:600;max-width:16ch;margin:0 auto}
+h1 span{background:linear-gradient(90deg,var(--g),#8FE9FF 60%,var(--v));-webkit-background-clip:text;background-clip:text;color:transparent}
+.lede{margin:18px auto 0;font-size:17px;color:var(--soft);max-width:460px}
+.trust{margin-top:26px;display:flex;justify-content:center;gap:10px 24px;flex-wrap:wrap;font-size:13px;color:var(--dim)}
+.trust span::before{content:"✓";color:var(--g);margin-right:7px}
+.card{max-width:460px;margin:34px auto 0;background:linear-gradient(180deg,var(--bg3),var(--bg2));border:1px solid var(--line2);border-radius:20px;padding:24px;box-shadow:0 40px 100px -40px rgba(124,92,255,.5);text-align:left}
+.card-h{font-size:12.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim);font-weight:600;margin-bottom:4px}
+label.l{display:block;font-size:12.5px;color:var(--dim);margin:16px 0 7px;font-weight:500}
+.f{width:100%;background:var(--bg);border:1px solid var(--line2);border-radius:10px;color:var(--tx);font:inherit;font-size:16px;padding:13px 14px;outline:none;transition:.2s}
+.f:focus{border-color:var(--g);box-shadow:0 0 0 3px rgba(61,240,165,.14)}
+select.f{appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--dim) 50%),linear-gradient(135deg,var(--dim) 50%,transparent 50%);background-position:calc(100% - 20px) 55%,calc(100% - 14px) 55%;background-size:6px 6px;background-repeat:no-repeat;padding-right:38px}
+.est{margin-top:16px;padding:16px;border-radius:12px;background:rgba(61,240,165,.07);border:1px solid rgba(61,240,165,.22)}
+.est small{display:block;font-size:12.5px;color:var(--dim)}
+.est b{display:block;font-size:26px;letter-spacing:-.03em;font-weight:600;margin-top:2px}
+.est em{font-style:normal;font-size:12.5px;color:var(--dim)}
+.hint{font-size:12.5px;color:var(--dim);margin-top:7px;min-height:1em}
+.hint.bad{color:var(--red)}.hint.ok{color:var(--g)}
+.go{width:100%;margin-top:18px;padding:15px}
+.msg{margin-top:12px;font-size:13.5px;min-height:1em;color:var(--red)}
+.msg.info{color:var(--soft);border:1px solid var(--line2);border-radius:10px;padding:12px;background:var(--bg)}
+.alt{margin-top:10px;display:flex;gap:8px;flex-wrap:wrap}
+.prices{margin-top:30px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:rgba(13,18,25,.6)}
+.prices .wrap{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.p{padding:16px;border-left:1px solid var(--line);text-align:center}.p:first-child{border-left:none}
+.p b{font-size:12.5px;font-weight:600;color:var(--soft);display:block;text-transform:uppercase;letter-spacing:.04em}.p span{font-size:17px;font-weight:600;letter-spacing:-.02em}
+@media(max-width:560px){.p{padding:14px 6px}.p span{font-size:14.5px}}
+section{padding:72px 0}
+.eyebrow{font-size:13px;font-weight:600;color:var(--g);letter-spacing:.04em;margin-bottom:12px}
+h2{font-size:clamp(26px,3.6vw,36px);line-height:1.1;letter-spacing:-.04em;font-weight:600;max-width:20ch}
+.steps{margin-top:34px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.step{background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:22px}
+.step i{font-style:normal;font-size:12.5px;color:var(--g);font-weight:600}
+.step h3{font-size:16.5px;margin:12px 0 6px;letter-spacing:-.01em}.step p{color:var(--soft);font-size:14px}
+.safe{margin-top:30px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.safe div{border:1px solid var(--line);background:var(--bg2);border-radius:14px;padding:20px}
+.safe b{display:block;font-size:15.5px;letter-spacing:-.01em;margin-bottom:5px}.safe p{color:var(--soft);font-size:14px}
+@media(max-width:640px){.steps,.safe{grid-template-columns:1fr}section{padding:52px 0}}
+.faq{margin-top:28px;max-width:720px;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--bg2)}
+.faq details{border-bottom:1px solid var(--line)}.faq details:last-child{border-bottom:none}
+.faq summary{list-style:none;cursor:pointer;padding:18px 20px;font-weight:600;font-size:15px;display:flex;justify-content:space-between;gap:16px}
+.faq summary::-webkit-details-marker{display:none}.faq summary::after{content:"+";color:var(--g);font-size:19px;transition:.25s}
+.faq details[open] summary::after{transform:rotate(45deg)}
+.faq p{padding:0 20px 18px;color:var(--soft);font-size:14.5px}
+footer{border-top:1px solid var(--line);padding:32px 0;color:var(--dim);font-size:12.5px}
+footer p{max-width:80ch;margin-top:10px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<nav id="nav"><div class="wrap nav-in">
+  <a class="logo" href="#top"><i><svg viewBox="0 0 24 24"><path d="M5 15l7-7 7 7"/></svg></i>Uptrade</a>
+  <button class="menu" id="menu" aria-label="Menu" aria-expanded="false">☰</button>
+  <div class="links" id="links">
+    <a href="#how">How it works</a><a href="#faq">FAQ</a>
+    <a class="btn btn-g" href="#buy">Buy now</a>
+  </div>
+</div></nav>
+
+<main id="top">
+<div class="wrap hero">
+  <p class="pill"><i></i>USDT &middot; Litecoin &middot; Bitcoin</p>
+  <h1>Buy crypto, <span>straight to your wallet.</span></h1>
+  <p class="lede">USDT, Litecoin and Bitcoin, from $3 to $500 an order. See the live rate, send your details, and we confirm your quote before anything moves.</p>
+  <div class="trust"><span>No account needed</span><span>Quote confirmed before you pay</span><span>We never ask for your seed phrase</span></div>
+
+  <div class="card" id="buy">
+    <p class="card-h">Buy crypto</p>
+    <form id="form" novalidate>
+      <label class="l" for="coin">Coin</label>
+      <select class="f" id="coin"></select>
+      <label class="l" for="amt">Amount (USD)</label>
+      <input class="f num" id="amt" inputmode="decimal" autocomplete="off">
+      <p class="hint" id="amt-h"></p>
+      <div class="est" aria-live="polite"><small>You receive (estimate)</small><b class="num" id="est-v">—</b><em id="est-n">Enter an amount</em></div>
+      <label class="l" for="wallet">Your wallet address</label>
+      <input class="f" id="wallet" placeholder="Paste your address" autocomplete="off" spellcheck="false">
+      <p class="hint" id="wallet-h">Double-check the address and network. Crypto sent to a wrong address can't be recovered.</p>
+      <label class="l" for="who">Your name</label>
+      <input class="f" id="who" autocomplete="name">
+      <label class="l" for="reach">Email or WhatsApp</label>
+      <input class="f" id="reach" autocomplete="email">
+      <button class="btn btn-g go" type="submit" id="go">Request quote</button>
+      <p class="msg" id="msg" role="alert"></p>
+      <div class="alt" id="alt"></div>
+      <p class="hint" id="amt-range" style="text-align:center;margin-top:14px"></p>
+    </form>
+  </div>
+</div>
+
+<div class="prices" aria-label="Live prices"><div class="wrap" id="prices"></div></div>
+
+<section id="how"><div class="wrap">
+  <p class="eyebrow">How it works</p><h2>From request to paid, in three steps</h2>
+  <div class="steps">
+    <div class="step"><i>01</i><h3>Tell us the order</h3><p>Pick a coin, enter an amount from $3 to $500, and paste your wallet address. The estimate updates live.</p></div>
+    <div class="step"><i>02</i><h3>Confirm your quote</h3><p>We reply with a final rate and how to pay. Nothing moves until you say yes.</p></div>
+    <div class="step"><i>03</i><h3>Get paid straight to your wallet</h3><p>Once payment is confirmed, your coin goes straight to the address you gave us.</p></div>
+  </div>
+  <div class="safe">
+    <div><b>We never ask for your seed phrase</b><p>Anyone who asks for your recovery phrase or private keys is trying to steal from you. We never will.</p></div>
+    <div><b>Wallet address check</b><p>We check the format of your address and network before you send a request, to catch typos early.</p></div>
+  </div>
+</div></section>
+
+<section id="faq"><div class="wrap">
+  <p class="eyebrow">FAQ</p><h2>Quick answers</h2>
+  <div class="faq">
+    <details><summary>What's the smallest and largest order?</summary><p>$3 minimum, $500 maximum per order.</p></details>
+    <details><summary>Is the rate on the page final?</summary><p>The rate updates live from the market. Your final rate is the quote we confirm with you before you pay.</p></details>
+    <details><summary>Which coins can I buy?</summary><p>USDT (on TRON or Ethereum), Litecoin and Bitcoin.</p></details>
+    <details><summary>Do I need an account?</summary><p>No. Send a request and we continue in email or WhatsApp.</p></details>
+    <details><summary>How fast do I get my coins?</summary><p>Usually within minutes of your payment being confirmed.</p></details>
+  </div>
+</div></section>
+</main>
+
+<footer><div class="wrap">
+  <a class="logo" href="#top"><i><svg viewBox="0 0 24 24"><path d="M5 15l7-7 7 7"/></svg></i>Uptrade</a>
+  <p>Rates shown update live and are confirmed in your quote. Crypto is volatile and you can lose money. Only trade what you can afford to lose. Check the rules that apply to you before trading.</p>
+  <p>© <span id="y"></span> Uptrade. All rights reserved.</p>
+</div></footer>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
