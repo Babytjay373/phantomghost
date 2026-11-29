@@ -69,7 +69,7 @@ select.f{appearance:none;background-image:linear-gradient(45deg,transparent 50%,
 [hidden]{display:none!important}
 /* ticker */
 .prices{border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:rgba(13,18,25,.6)}
-.prices .wrap{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
+.prices .wrap{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
 .p{padding:18px 16px;border-left:1px solid var(--line)}.p:first-child{border-left:none;padding-left:0}
 .p b{font-size:13px;font-weight:600;color:var(--soft);display:block}.p span{font-size:20px;font-weight:600;letter-spacing:-.02em}
 .p em{font-style:normal;font-size:13px;margin-left:8px}.up{color:var(--g)}.dn{color:var(--red)}
@@ -116,7 +116,7 @@ footer p{max-width:80ch;margin-top:12px}
   <div>
     <p class="pill"><i></i>Crypto and gift cards, one place</p>
     <h1>Trade crypto and gift cards. <span>Paid straight to you.</span></h1>
-    <p class="lede">Buy and sell coins, or turn gift cards into cash or crypto. See a live estimate, send your request in a minute, and we confirm every trade with you before any money moves.</p>
+    <p class="lede">Buy and sell coins, or turn gift cards into cash or crypto. See the live rate, send your request in a minute, and we confirm every trade with you before any money moves.</p>
     <div class="cta"><a class="btn btn-g" href="#trade">Start a trade</a><a class="btn btn-o" href="#how">How it works</a></div>
     <div class="trust"><span>No hidden steps</span><span>Quote confirmed before you pay</span><span>We never ask for your seed phrase</span></div>
   </div>
@@ -132,7 +132,7 @@ footer p{max-width:80ch;margin-top:12px}
       <div data-for="buy sell">
         <label class="l" for="coin">Coin</label>
         <select class="f" id="coin"></select>
-        <label class="l" for="amt" id="amt-l">You pay (USD)</label>
+        <label class="l" for="amt" id="amt-l">You pay</label>
         <input class="f num" id="amt" inputmode="decimal" placeholder="100" autocomplete="off">
         <div class="est" aria-live="polite"><small id="est-l">You receive (estimate)</small><b class="num" id="est-v">—</b><em id="est-n">Enter an amount</em></div>
       </div>
@@ -202,9 +202,9 @@ footer p{max-width:80ch;margin-top:12px}
 <section id="faq"><div class="wrap">
   <p class="eyebrow">FAQ</p><h2>Quick answers</h2>
   <div class="faq">
-    <details><summary>Is the price on the page final?</summary><p>No. It's a live market estimate to help you decide. Your final rate is the quote we confirm with you.</p></details>
+    <details><summary>Is the rate on the page final?</summary><p>The rate updates live from the market. Your final rate is the quote we confirm with you before you send anything.</p></details>
     <details><summary>Do I need to create an account?</summary><p>No. Send a request and we continue in email or WhatsApp.</p></details>
-    <details><summary>Which coins can I trade?</summary><p>Bitcoin, Ethereum, USDT, Solana and BNB to start. Ask us if you need another.</p></details>
+    <details><summary>Which coins can I trade?</summary><p>Bitcoin (BTC) and USDT, on the TRON and Ethereum networks. Ask us if you need something else.</p></details>
     <details><summary>Is it safe to send my gift card code?</summary><p>Only after you've accepted a quote, and only in private chat with us. Never post a card code on a public page or in a public message.</p></details>
     <details><summary>How am I paid?</summary><p>To your wallet for crypto buys, and to mobile money, bank or a stablecoin wallet for sells and gift cards.</p></details>
   </div>
@@ -213,7 +213,7 @@ footer p{max-width:80ch;margin-top:12px}
 
 <footer><div class="wrap">
   <a class="logo" href="#top"><i><svg viewBox="0 0 24 24"><path d="M5 15l7-7 7 7"/></svg></i>Uptrade</a>
-  <p>Prices shown are market estimates and not an offer. Crypto is volatile and you can lose money. Only trade what you can afford to lose. Check the rules that apply to you before trading.</p>
+  <p>Rates shown update live and are confirmed in your quote. Crypto is volatile and you can lose money. Only trade what you can afford to lose. Check the rules that apply to you before trading.</p>
   <p>© <span id="y"></span> Uptrade. All rights reserved.</p>
 </div></footer>
 <script src="config.js"></script>

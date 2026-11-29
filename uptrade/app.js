@@ -6,15 +6,13 @@
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
 
   var COINS = [
-    { id: "bitcoin", sym: "BTC", name: "Bitcoin", net: "Bitcoin", re: /^(bc1[a-z0-9]{25,60}|[13][a-km-zA-HJ-NP-Z1-9]{25,34})$/ },
-    { id: "ethereum", sym: "ETH", name: "Ethereum", net: "Ethereum (ERC-20)", re: /^0x[a-fA-F0-9]{40}$/ },
-    { id: "tether", sym: "USDT", name: "Tether", net: "TRON (TRC-20)", re: /^T[1-9A-HJ-NP-Za-km-z]{33}$/, key: "usdt-trc" },
-    { id: "tether", sym: "USDT", name: "Tether", net: "Ethereum (ERC-20)", re: /^0x[a-fA-F0-9]{40}$/, key: "usdt-erc" },
-    { id: "solana", sym: "SOL", name: "Solana", net: "Solana", re: /^[1-9A-HJ-NP-Za-km-z]{32,44}$/ },
-    { id: "binancecoin", sym: "BNB", name: "BNB", net: "BNB Smart Chain (BEP-20)", re: /^0x[a-fA-F0-9]{40}$/ }
+    { k: "btc", sym: "BTC", name: "Bitcoin", net: "Bitcoin", re: /^(bc1[a-z0-9]{25,60}|[13][a-km-zA-HJ-NP-Z1-9]{25,34})$/ },
+    { k: "usdt", sym: "USDT", name: "Tether", net: "TRON (TRC-20)", re: /^T[1-9A-HJ-NP-Za-km-z]{33}$/ },
+    { k: "usdt", sym: "USDT", name: "Tether", net: "Ethereum (ERC-20)", re: /^0x[a-fA-F0-9]{40}$/ }
   ];
   var BRANDS = ["Amazon", "Apple / iTunes", "Google Play", "Steam", "Visa / Mastercard gift", "Walmart", "Razer Gold", "Xbox", "PlayStation", "Nike", "Sephora", "Target", "eBay", "Nordstrom"];
-  var prices = {};           // id -> { usd, ch }
+  var rates = null;          // { fiat, usdt:{buy,sell}, btc:{buy,sell}, updated }
+  var fetchedAt = 0;
   var mode = "buy";
 
   /* ── fill selects + chips ── */
@@ -30,26 +28,25 @@
   menu.addEventListener("click", function () { var o = nav.classList.toggle("open"); menu.setAttribute("aria-expanded", o); });
   $$("#links a").forEach(function (a) { a.addEventListener("click", function () { nav.classList.remove("open"); menu.setAttribute("aria-expanded", "false"); }); });
 
-  /* ── live prices (CoinGecko public API; page still works if it's unavailable) ── */
-  function money(n) { return n >= 100 ? "$" + n.toLocaleString("en-US", { maximumFractionDigits: 0 }) : n >= 1 ? "$" + n.toFixed(2) : "$" + n.toFixed(4); }
+  /* ── live rates (from your rate service, built on Bybit P2P + your margin) ── */
+  function fiat() { return (rates && rates.fiat) || CFG.fiat || "GHS"; }
+  function f2(n) { return n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
   function renderTicker() {
-    var seen = {}, html = "";
-    COINS.forEach(function (c) {
-      if (seen[c.id]) return; seen[c.id] = 1;
-      var p = prices[c.id];
-      html += '<div class="p"><b>' + c.name + '</b><span class="num">' + (p ? money(p.usd) : "—") + "</span>" +
-        (p && typeof p.ch === "number" ? '<em class="num ' + (p.ch >= 0 ? "up" : "dn") + '">' + (p.ch >= 0 ? "▲ " : "▼ ") + Math.abs(p.ch).toFixed(2) + "%</em>" : "") + "</div>";
+    var cells = [["usdt", "USDT", "buy"], ["usdt", "USDT", "sell"], ["btc", "Bitcoin", "buy"], ["btc", "Bitcoin", "sell"]], html = "";
+    cells.forEach(function (c) {
+      var q = rates && rates[c[0]];
+      html += '<div class="p"><b>' + c[1] + (c[2] === "buy" ? " · you buy" : " · you sell") + '</b><span class="num">' + (q ? fiat() + " " + f2(q[c[2]]) : "—") + "</span></div>";
     });
     $("#prices").innerHTML = html;
   }
-  function loadPrices() {
-    var ids = Object.keys(COINS.reduce(function (m, c) { m[c.id] = 1; return m; }, {})).join(",");
-    fetch("https://api.coingecko.com/api/v3/simple/price?ids=" + ids + "&vs_currencies=usd&include_24hr_change=true")
+  function loadRates() {
+    if (!CFG.ratesUrl) { renderTicker(); estimate(); return; }
+    fetch(CFG.ratesUrl)
       .then(function (r) { if (!r.ok) throw 0; return r.json(); })
-      .then(function (d) { Object.keys(d).forEach(function (k) { prices[k] = { usd: d[k].usd, ch: d[k].usd_24h_change }; }); renderTicker(); estimate(); })
-      .catch(function () { renderTicker(); });
+      .then(function (d) { if (d.error) throw 0; rates = d; fetchedAt = Date.now(); renderTicker(); estimate(); })
+      .catch(function () { rates = null; renderTicker(); estimate(); });
   }
-  renderTicker(); loadPrices(); setInterval(loadPrices, 60000);
+  renderTicker(); loadRates(); setInterval(loadRates, 30000);
 
   /* ── mode tabs ── */
   function setMode(m) {
@@ -57,9 +54,9 @@
     $$(".tabs button").forEach(function (b) { b.setAttribute("aria-selected", b.dataset.m === m ? "true" : "false"); });
     $$("[data-for]").forEach(function (el) { el.hidden = el.dataset.for.split(" ").indexOf(m) < 0; });
     var sell = m === "sell";
-    $("#amt-l").textContent = sell ? "You sell (amount of coin)" : "You pay (USD)";
+    $("#amt-l").textContent = sell ? "You sell (amount of coin)" : "You pay (" + fiat() + ")";
     $("#amt").placeholder = sell ? "0.01" : "100";
-    $("#est-l").textContent = sell ? "You receive (estimate, USD)" : "You receive (estimate)";
+    $("#est-l").textContent = sell ? "You receive (" + fiat() + ")" : "You receive";
     $("#go").textContent = "Request quote";
     $("#msg").textContent = ""; $("#msg").className = "msg"; $("#alt").innerHTML = "";
     estimate();
@@ -68,15 +65,22 @@
 
   /* ── estimate ── */
   function num(v) { var n = parseFloat(String(v).replace(/,/g, "")); return isFinite(n) && n > 0 ? n : 0; }
+  function quoteFor(c) { return rates && rates[c.k]; }
   function estimate() {
     if (mode === "gift") return;
-    var c = COINS[+coinSel.value], p = prices[c.id], a = num($("#amt").value), v = $("#est-v"), n = $("#est-n");
-    if (!a) { v.textContent = "—"; n.textContent = "Enter an amount"; return; }
-    if (!p) { v.textContent = "—"; n.textContent = "Live price unavailable right now. We'll quote you directly."; return; }
-    if (mode === "buy") { v.textContent = (a / p.usd).toLocaleString("en-US", { maximumFractionDigits: 6 }) + " " + c.sym; }
-    else { v.textContent = "$" + (a * p.usd).toLocaleString("en-US", { maximumFractionDigits: 2 }); }
-    n.textContent = "Market estimate at " + money(p.usd) + " per " + c.sym + ". Your final rate is the quote we confirm.";
+    var sell = mode === "sell";
+    $("#amt-l").textContent = sell ? "You sell (amount of coin)" : "You pay (" + fiat() + ")";
+    $("#est-l").textContent = sell ? "You receive (" + fiat() + ")" : "You receive";
+    var c = COINS[+coinSel.value], q = quoteFor(c), a = num($("#amt").value), v = $("#est-v"), n = $("#est-n");
+    if (!CFG.ratesUrl) { v.textContent = "—"; n.textContent = "Live rates aren't connected yet. Set ratesUrl in config.js."; return; }
+    if (!q) { v.textContent = "—"; n.textContent = "Live rate unavailable right now. Request a quote and we'll reply directly."; return; }
+    var rate = sell ? q.sell : q.buy, age = Math.max(0, Math.round((Date.now() - fetchedAt) / 1000));
+    var line = "Rate: 1 " + c.sym + " = " + fiat() + " " + f2(rate) + ". Updated " + age + "s ago. Final rate is confirmed in chat.";
+    if (!a) { v.textContent = "—"; n.textContent = line; return; }
+    v.textContent = sell ? fiat() + " " + f2(a * rate) : (a / rate).toLocaleString("en-US", { maximumFractionDigits: c.sym === "BTC" ? 8 : 2 }) + " " + c.sym;
+    n.textContent = line;
   }
+  setInterval(function () { if (rates && mode !== "gift") estimate(); }, 5000);
   coinSel.addEventListener("change", function () { estimate(); validateWallet(true); });
   $("#amt").addEventListener("input", estimate);
 
@@ -110,12 +114,12 @@
         var w = $("#wallet").value.trim();
         if (!w) return say("Paste your wallet address.");
         if (!validateWallet()) return say("Fix the wallet address first. It doesn't match the " + c.net + " network.");
-        if (typeof CFG.onRampUrl === "function") { window.location.href = CFG.onRampUrl({ coin: c.sym, usd: a, wallet: w, network: c.net }); return; }
-        subj = "Buy " + c.sym + ": $" + a;
-        lines = ["Trade: Buy crypto", "Coin: " + c.name + " (" + c.sym + ")", "Network: " + c.net, "Amount: $" + a + " USD", "Wallet: " + w];
+        if (typeof CFG.onRampUrl === "function") { window.location.href = CFG.onRampUrl({ coin: c.sym, amount: a, fiat: fiat(), wallet: w, network: c.net }); return; }
+        subj = "Buy " + c.sym + ": " + fiat() + " " + a;
+        lines = ["Trade: Buy crypto", "Coin: " + c.name + " (" + c.sym + ")", "Network: " + c.net, "Amount: " + fiat() + " " + a, "Rate shown: " + (quoteFor(c) ? fiat() + " " + f2(quoteFor(c).buy) + " per " + c.sym : "n/a"), "Wallet: " + w];
       } else {
         subj = "Sell " + a + " " + c.sym;
-        lines = ["Trade: Sell crypto", "Coin: " + c.name + " (" + c.sym + ")", "Network: " + c.net, "Amount: " + a + " " + c.sym, "Payout: " + $("#payout").value];
+        lines = ["Trade: Sell crypto", "Coin: " + c.name + " (" + c.sym + ")", "Network: " + c.net, "Amount: " + a + " " + c.sym, "Rate shown: " + (quoteFor(c) ? fiat() + " " + f2(quoteFor(c).sell) + " per " + c.sym : "n/a"), "Payout: " + $("#payout").value];
       }
     }
     var body = "Hi Uptrade,\n\nI'd like a quote.\n\n" + lines.join("\n") + "\n\nName: " + who + "\nContact: " + reach + "\n";
