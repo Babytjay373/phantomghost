@@ -8,9 +8,7 @@
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
 
   var COINS = [
-    { k: "usdt", sym: "USDT", name: "Tether", net: "TRON (TRC-20)", re: /^T[1-9A-HJ-NP-Za-km-z]{33}$/ },
-    { k: "usdt", sym: "USDT", name: "Tether", net: "Ethereum (ERC-20)", re: /^0x[a-fA-F0-9]{40}$/ },
-    { k: "ltc", sym: "LTC", name: "Litecoin", net: "Litecoin", re: /^(ltc1[a-z0-9]{25,60}|[LM][a-km-zA-HJ-NP-Z1-9]{26,33})$/ },
+    { k: "usdt", sym: "USDT", name: "Tether", net: "your wallet’s address (network confirmed after payment)", re: /^(0x[a-fA-F0-9]{40}|[1-9A-HJ-NP-Za-km-z]{32,44})$/ },
     { k: "btc", sym: "BTC", name: "Bitcoin", net: "Bitcoin", re: /^(bc1[a-z0-9]{25,60}|[13][a-km-zA-HJ-NP-Z1-9]{25,34})$/ }
   ];
   var rates = null, fetchedAt = 0;
@@ -29,7 +27,7 @@
   function fiat() { return (rates && rates.fiat) || CFG.fiat || "GHS"; }
   function f2(n) { return n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
   function renderTicker() {
-    var rows = [["usdt", "USDT"], ["ltc", "Litecoin"], ["btc", "Bitcoin"]], html = "";
+    var rows = [["usdt", "USDT"], ["btc", "Bitcoin"]], html = "";
     rows.forEach(function (r) {
       var q = rates && rates[r[0]];
       html += '<div class="p"><b>' + r[1] + '</b><span class="num">' + (q ? fiat() + " " + f2(q.buy) : "—") + "</span></div>";
@@ -85,18 +83,13 @@
   }
   $("#wallet").addEventListener("input", function () { validateWallet(true); });
 
-  /* submit -> email / whatsapp */
+  /* submit -> real order (if the backend's configured) or email / whatsapp as a fallback */
   function say(t, info) { var m = $("#msg"); m.textContent = t; m.className = "msg" + (info ? " info" : ""); }
-  $("#form").addEventListener("submit", function (e) {
-    e.preventDefault();
-    $("#alt").innerHTML = "";
-    var who = $("#who").value.trim(), reach = $("#reach").value.trim();
-    if (!who || !reach) return say("Add your name and how to reach you.");
-    var c = COINS[+coinSel.value], a = checkAmount();
-    if (!a) return say("Enter an amount between $" + MIN + " and $" + MAX + ".");
-    var w = $("#wallet").value.trim();
-    if (!w) return say("Paste your wallet address.");
-    if (!validateWallet()) return say("Fix the wallet address first. It doesn't match the " + c.net + " network.");
+  function apiBase() {
+    if (CFG.apiBase) return CFG.apiBase.replace(/\/$/, "");
+    return (CFG.ratesUrl || "").replace(/\/rates\/?$/, "");
+  }
+  function emailWhatsappFallback(c, a, w, who, reach) {
     var q = rates && rates[c.k];
     var subj = "Buy " + c.sym + ": $" + a;
     var lines = ["Trade: Buy crypto", "Coin: " + c.name + " (" + c.sym + ")", "Network: " + c.net,
@@ -115,5 +108,35 @@
       a2.textContent = "Send on WhatsApp instead"; alt.appendChild(a2);
     }
     if (!any) say("Demo mode: add your contact email (and optionally WhatsApp) in config.js to receive requests.", true);
+  }
+  $("#form").addEventListener("submit", function (e) {
+    e.preventDefault();
+    $("#alt").innerHTML = "";
+    var who = $("#who").value.trim(), reach = $("#reach").value.trim();
+    if (!who || !reach) return say("Add your name and how to reach you.");
+    var c = COINS[+coinSel.value], a = checkAmount();
+    if (!a) return say("Enter an amount between $" + MIN + " and $" + MAX + ".");
+    var w = $("#wallet").value.trim();
+    if (!w) return say("Paste your wallet address.");
+    if (!validateWallet()) return say("Fix the wallet address first. It doesn't match the " + c.net + " network.");
+
+    if (!apiBase()) return emailWhatsappFallback(c, a, w, who, reach);
+
+    var go = $("#go"); go.disabled = true; go.textContent = "Setting up your order…";
+    say("");
+    fetch(apiBase() + "/order", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ coin: c.k, usd: a, wallet: w, contact: reach })
+    })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, body: j }; }); })
+      .then(function (res) {
+        if (!res.ok) { go.disabled = false; go.textContent = "Request quote"; return say(res.body.error || "Could not create the order."); }
+        window.location.href = "order.html#" + encodeURIComponent(res.body.id);
+      })
+      .catch(function () {
+        go.disabled = false; go.textContent = "Request quote";
+        say("Could not reach the order service. You can still request a quote directly:", true);
+        emailWhatsappFallback(c, a, w, who, reach);
+      });
   });
 })();

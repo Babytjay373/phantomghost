@@ -59,7 +59,27 @@ async function spotUsdt(symbol) {   // public Bybit spot price, used only when a
 
 var FALLBACK_SPOT = { btc: "BTCUSDT", ltc: "LTCUSDT" };
 
+/* Manual mode: set MANUAL_USDT_REF (and optionally MANUAL_BTC_REF) as plain Cloudflare variables
+   — no API key needed — and the Worker prices off those fixed numbers instead of calling Bybit.
+   Your own margin still applies on top, same as the live-rate path. This exists so you can test
+   and run orders before Bybit is wired up, or as a manual fallback if Bybit is ever down. Update
+   these numbers yourself, by hand, whenever the real market rate moves — nothing here watches the
+   market for you in this mode. */
+export function isManualMode(env) { return !env.BYBIT_KEY && !!env.MANUAL_USDT_REF; }
+
+export function getManualRates(env) {
+  var margin = parseFloat(env.MARGIN_PCT || "0.5");
+  var usdtRef = parseFloat(env.MANUAL_USDT_REF);
+  var out = { fiat: env.FIAT || "GHS", marginPct: margin, updated: new Date().toISOString(), manual: true };
+  out.usdt = buildBuyQuote(usdtRef, margin);
+  out.fiatPerUsd = isFinite(usdtRef) ? Math.round(usdtRef * 10000) / 10000 : null;
+  if (env.MANUAL_BTC_REF) out.btc = buildBuyQuote(parseFloat(env.MANUAL_BTC_REF), margin);
+  if (!out.usdt && !out.btc) throw new Error("no manual rates set");
+  return out;
+}
+
 export async function getRates(env) {
+  if (isManualMode(env)) return getManualRates(env);
   var minOrder = parseFloat(env.MIN_ORDER || "10"), topN = parseInt(env.TOP_N || "5", 10), margin = parseFloat(env.MARGIN_PCT || "0.5");
   var out = { fiat: env.FIAT || "GHS", marginPct: margin, updated: new Date().toISOString() };
 
@@ -85,21 +105,6 @@ export async function getRates(env) {
   return out;
 }
 
-export default {
-  async fetch(req, env, ctx) {
-    var cors = { "Access-Control-Allow-Origin": env.ALLOWED_ORIGIN || "*", "Access-Control-Allow-Methods": "GET", "Vary": "Origin" };
-    if (req.method === "OPTIONS") return new Response(null, { headers: cors });
-    var url = new URL(req.url);
-    if (url.pathname !== "/rates") return new Response("Not found", { status: 404, headers: cors });
-    var cache = caches.default, hit = await cache.match(req);
-    if (hit) return hit;
-    try {
-      var data = await getRates(env);
-      var res = new Response(JSON.stringify(data), { headers: Object.assign({ "Content-Type": "application/json", "Cache-Control": "public, max-age=30" }, cors) });
-      ctx.waitUntil(cache.put(req, res.clone()));
-      return res;
-    } catch (e) {
-      return new Response(JSON.stringify({ error: "rates unavailable" }), { status: 503, headers: Object.assign({ "Content-Type": "application/json" }, cors) });
-    }
-  }
-};
+/* The deployed entry point is index.js, which wires this into /rates plus the order/payout routes.
+   rates.js stays request-handler-free so its pure functions (and getRates) can be unit tested with
+   no mock Request/Response plumbing. */

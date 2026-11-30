@@ -1,5 +1,5 @@
 import assert from "node:assert";
-import { median, adsPrice, buildBuyQuote, getRates } from "./rates.js";
+import { median, adsPrice, buildBuyQuote, getRates, isManualMode, getManualRates } from "./rates.js";
 
 assert.equal(median([3, 1, 2]), 2);
 assert.equal(median([1, 2, 3, 10]), 2.5);
@@ -43,3 +43,21 @@ var usdOrder = 100, fiatOrder = usdOrder * r.fiatPerUsd;
   assert.ok(qty > 0 && isFinite(qty), k + " quantity should be a positive number");
 });
 console.log("all worker tests passed", JSON.stringify({ fiatPerUsd: r.fiatPerUsd, usdt: r.usdt, btc: r.btc, ltc: r.ltc }));
+
+// manual mode: no Bybit key, fixed rates set by hand, margin still applied, and Bybit is never called
+assert.equal(isManualMode({ MANUAL_USDT_REF: "15" }), true);
+assert.equal(isManualMode({ BYBIT_KEY: "k", MANUAL_USDT_REF: "15" }), false, "a real Bybit key always wins over manual mode");
+assert.equal(isManualMode({}), false, "no manual rate set means manual mode never silently activates");
+
+globalThis.fetch = async function () { throw new Error("manual mode must never call out to Bybit"); };
+var m = await getRates({ FIAT: "GHS", MARGIN_PCT: "0.5", MANUAL_USDT_REF: "15", MANUAL_BTC_REF: "1450000" });
+assert.equal(m.manual, true);
+assert.deepEqual(m.usdt, buildBuyQuote(15, 0.5));
+assert.deepEqual(m.btc, buildBuyQuote(1450000, 0.5));
+assert.equal(m.fiatPerUsd, 15);
+
+var usdtOnly = getManualRates({ FIAT: "GHS", MANUAL_USDT_REF: "15" });
+assert.equal(usdtOnly.btc, undefined, "BTC is optional in manual mode");
+
+assert.throws(function () { getManualRates({}); }, "no rates at all must fail loudly, not return an empty object");
+console.log("manual rate mode tests passed");
