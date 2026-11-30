@@ -22,7 +22,7 @@
 */
 import { getRates } from "./rates.js";
 import { validateOrder, newOrder, isExpired } from "./orders.js";
-import { createCheckout, createQuote, createBuy, verifyMorapayWebhook, signRequest } from "./morapay.js";
+import { createCheckout, createQuote, createBuy, verifyMorapayWebhook } from "./morapay.js";
 import { alert } from "./alert.js";
 
 function cors(env) { return { "Access-Control-Allow-Origin": env.ALLOWED_ORIGIN || "*", "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type", "Vary": "Origin" }; }
@@ -56,7 +56,7 @@ async function handleCreateOrder(req, env) {
     order.morapaySessionId = checkout.session_id;
     order.morapaySessionSecret = checkout.session_secret;
   } catch (e) {
-    return json({ error: "Could not open a payment session right now, try again shortly.", debug: e.message, debugStatus: e.status, debugBody: e.body }, 503, cors(env));
+    return json({ error: "Could not open a payment session right now, try again shortly." }, 503, cors(env));
   }
 
   await env.ORDERS.put(order.id, JSON.stringify(order), { expirationTtl: 60 * 60 * 24 });   // keep a day for support lookups
@@ -139,25 +139,6 @@ async function handleMorapayWebhook(req, env) {
   return new Response("ok", { status: 200 });
 }
 
-/* TEMPORARY — remove before launch. Tests three things separately: the unsigned health check
-   (confirms the base URL/connectivity), a signed GET (simplest possible signed call), and what
-   headers we actually computed, so we can see exactly where auth breaks down. */
-async function handleMorapayDebug(env) {
-  var base = env.MORAPAY_BASE || "https://api.morapay.io";
-  var out = { base: base, hasPublicKey: !!env.MORAPAY_PUBLIC_KEY, hasSecretKey: !!env.MORAPAY_SECRET_KEY, publicKeyPrefix: (env.MORAPAY_PUBLIC_KEY || "").slice(0, 8) };
-  try {
-    var h = await fetch(base + "/v2/health");
-    out.health = { status: h.status, body: await h.text() };
-  } catch (e) { out.health = { error: e.message }; }
-  try {
-    var headers = await signRequest(env.MORAPAY_PUBLIC_KEY, env.MORAPAY_SECRET_KEY, "GET", "/v2/links", "");
-    out.computedHeaders = { "Morapay-Key": headers["Morapay-Key"], "Morapay-Timestamp": headers["Morapay-Timestamp"], sigPrefix: headers["Morapay-Signature"].slice(0, 10) + "..." };
-    var r = await fetch(base + "/v2/links", { headers: headers });
-    out.signedCall = { status: r.status, body: await r.text() };
-  } catch (e) { out.signedCall = { error: e.message }; }
-  return json(out, 200, cors(env));
-}
-
 export default {
   async fetch(req, env, ctx) {
     if (req.method === "OPTIONS") return new Response(null, { headers: cors(env) });
@@ -167,7 +148,6 @@ export default {
     var m = url.pathname.match(/^\/order\/([A-Za-z0-9-]+)$/);
     if (req.method === "GET" && m) return handleGetOrder(m[1], env);
     if (req.method === "POST" && url.pathname === "/webhook/morapay") return handleMorapayWebhook(req, env);
-    if (req.method === "GET" && url.pathname === "/debug/morapay") return handleMorapayDebug(env);   // TEMPORARY — remove before launch
     return json({ error: "Not found" }, 404, cors(env));
   }
 };
