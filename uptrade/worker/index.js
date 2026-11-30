@@ -56,7 +56,7 @@ async function handleCreateOrder(req, env) {
     order.morapaySessionId = checkout.session_id;
     order.morapaySessionSecret = checkout.session_secret;
   } catch (e) {
-    return json({ error: "Could not open a payment session right now, try again shortly." }, 503, cors(env));
+    return json({ error: "Could not open a payment session right now, try again shortly.", debug: e.message, debugStatus: e.status, debugBody: e.body }, 503, cors(env));
   }
 
   await env.ORDERS.put(order.id, JSON.stringify(order), { expirationTtl: 60 * 60 * 24 });   // keep a day for support lookups
