@@ -150,9 +150,9 @@ async function handleMorapayDebug(env) {
     out.health = { status: h.status, body: await h.text() };
   } catch (e) { out.health = { error: e.message }; }
   try {
-    var headers = await signRequest(env.MORAPAY_PUBLIC_KEY, env.MORAPAY_SECRET_KEY, "GET", "/v2/keys", "");
+    var headers = await signRequest(env.MORAPAY_PUBLIC_KEY, env.MORAPAY_SECRET_KEY, "GET", "/v2/links", "");
     out.computedHeaders = { "Morapay-Key": headers["Morapay-Key"], "Morapay-Timestamp": headers["Morapay-Timestamp"], sigPrefix: headers["Morapay-Signature"].slice(0, 10) + "..." };
-    var r = await fetch(base + "/v2/keys", { headers: headers });
+    var r = await fetch(base + "/v2/links", { headers: headers });
     out.signedCall = { status: r.status, body: await r.text() };
   } catch (e) { out.signedCall = { error: e.message }; }
   return json(out, 200, cors(env));
