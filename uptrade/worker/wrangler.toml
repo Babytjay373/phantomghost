@@ -18,6 +18,13 @@ ALLOWED_ORIGIN = "https://phantomghost.online"
 ALERT_URL = "https://ntfy.sh/REPLACE-WITH-YOUR-OWN-SECRET-TOPIC-NAME"   # pick a long, hard-to-guess topic name
 # MORAPAY_BASE = "https://api.morapay.io"   # uncomment only if Morapay ever gives you a different base URL
 
+# Manual rate mode (optional): set these, with no BYBIT_KEY, to price off fixed numbers you set
+# yourself instead of calling Bybit — useful for testing the order/payment/payout flow before
+# Bybit is wired up. You update these by hand whenever the real market moves; nothing here
+# watches the market for you. A real BYBIT_KEY always takes over automatically when you add one.
+# MANUAL_USDT_REF = "15.00"     # GHS per 1 USDT, before your margin
+# MANUAL_BTC_REF = "1450000"    # GHS per 1 BTC, before your margin — leave unset to keep BTC manual-payout-only
+
 # Secrets (run once, never put these here):
 #   wrangler secret put BYBIT_KEY
 #   wrangler secret put BYBIT_SECRET

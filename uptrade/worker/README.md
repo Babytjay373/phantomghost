@@ -80,3 +80,13 @@ Dashboard steps (dash.cloudflare.com, works fine from a phone browser):
 4. **Settings → Variables and Secrets**: add `FIAT`, `MARGIN_PCT`, `MIN_ORDER`, `TOP_N`, `MIN_USD`, `MAX_USD`, `AUTO_CAP_USD`, `ALLOWED_ORIGIN`, `ALERT_URL` as plain text variables (same values as `wrangler.toml` above); add `BYBIT_KEY`, `BYBIT_SECRET`, `MORAPAY_PUBLIC_KEY`, `MORAPAY_SECRET_KEY`, `MORAPAY_WEBHOOK_SECRET` as **encrypted** secrets.
 5. **Settings → Bindings → KV Namespace Bindings**: add one, variable name `ORDERS`, pointed at the namespace from step 1.
 6. Save — the Worker redeploys itself. Its URL is shown at the top of the Worker's page (`https://<name>.<your-subdomain>.workers.dev`).
+
+## Testing without Bybit set up yet: manual rate mode
+
+If you haven't got your Bybit API key sorted yet, set `MANUAL_USDT_REF` (and optionally
+`MANUAL_BTC_REF`) as plain Cloudflare variables — no secret, no API key — and leave `BYBIT_KEY`
+unset. The Worker then prices off those fixed numbers instead of calling Bybit at all; your margin
+still applies on top exactly as it does in live mode, so the whole order → payment → payout flow
+can be tested end to end. Update the numbers by hand whenever you want to simulate the market
+moving — this mode never fetches a real rate from anywhere. The moment you set a real `BYBIT_KEY`,
+it takes over automatically and manual mode is ignored, so you don't have to remove anything later.
