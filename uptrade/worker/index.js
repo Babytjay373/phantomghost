@@ -22,7 +22,7 @@
 */
 import { getRates } from "./rates.js";
 import { validateOrder, newOrder, isExpired } from "./orders.js";
-import { createCheckout, createQuote, createBuy, verifyMorapayWebhook, signRequest } from "./morapay.js";
+import { createCheckout, createQuote, createBuy, verifyMorapayWebhook } from "./morapay.js";
 import { alert } from "./alert.js";
 
 function cors(env) { return { "Access-Control-Allow-Origin": env.ALLOWED_ORIGIN || "*", "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type", "Vary": "Origin" }; }
@@ -139,29 +139,6 @@ async function handleMorapayWebhook(req, env) {
   return new Response("ok", { status: 200 });
 }
 
-/* TEMPORARY — remove once resolved. Tries several candidate base-URL/path combos with a freshly
-   signed request each, so we can see which one (if any) Morapay's gateway actually accepts. */
-async function handleMorapayDebug2(env) {
-  var candidates = [
-    { base: "https://api.morapay.io", path: "/v2/links" },
-    { base: "https://api.morapay.io/api/v1/merchant", path: "/v2/links" },
-    { base: "https://api.morapay.io/api/v1/merchant", path: "/links" },
-    { base: "https://api.morapay.io", path: "/api/v1/merchant/v2/links" }
-  ];
-  var out = [];
-  for (var i = 0; i < candidates.length; i++) {
-    var c = candidates[i], entry = { base: c.base, path: c.path, fullUrl: c.base + c.path };
-    try {
-      var headers = await signRequest(env.MORAPAY_PUBLIC_KEY, env.MORAPAY_SECRET_KEY, "GET", c.path, "");
-      var r = await fetch(c.base + c.path, { headers: headers });
-      entry.status = r.status;
-      entry.body = (await r.text()).slice(0, 300);
-    } catch (e) { entry.error = e.message; }
-    out.push(entry);
-  }
-  return json({ results: out }, 200, cors(env));
-}
-
 export default {
   async fetch(req, env, ctx) {
     if (req.method === "OPTIONS") return new Response(null, { headers: cors(env) });
@@ -171,7 +148,6 @@ export default {
     var m = url.pathname.match(/^\/order\/([A-Za-z0-9-]+)$/);
     if (req.method === "GET" && m) return handleGetOrder(m[1], env);
     if (req.method === "POST" && url.pathname === "/webhook/morapay") return handleMorapayWebhook(req, env);
-    if (req.method === "GET" && url.pathname === "/debug/morapay2") return handleMorapayDebug2(env);   // TEMPORARY
     return json({ error: "Not found" }, 404, cors(env));
   }
 };
