@@ -6,7 +6,7 @@ window.UPTRADE = {
   apiBase: "",           // only needed if it differs from ratesUrl's origin — the order-status page uses this + "/order/:id". Leave blank to derive it from ratesUrl.
   fiat: "GHS",           // shown until the rate service answers; the service sends the real value
   minUsd: 3,             // smallest order you accept
-  maxUsd: 500,           // largest order you accept
+  maxUsd: 1000,          // largest order you accept
   contactEmail: "",      // e.g. "trade@yourdomain.com"  (required for requests to work)
   whatsapp: "233591357176"   // from 0591357176, assuming Ghana (+233) — correct this if that's wrong
 };

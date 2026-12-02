@@ -192,6 +192,14 @@ deposit before trusting this with a customer's money:**
 4. **Morapay**: sign up at business.morapay.io, create a **TEST** key pair (Developers → API keys), and create a webhook endpoint (Developers → Webhooks) pointed at `https://<your-worker>.workers.dev/webhook/morapay` — save the endpoint secret it shows you once.
 5. **Alerts**: pick a long, hard-to-guess topic name and put `https://ntfy.sh/<your-topic>` as `ALERT_URL` in `wrangler.toml`. Install the ntfy app (or visit `ntfy.sh/<your-topic>` in a browser) and subscribe to that same topic.
 6. Edit `wrangler.toml` (`FIAT`, `MARGIN_PCT`, `ALLOWED_ORIGIN`, `MIN_USD`, `MAX_USD`, `AUTO_CAP_USD`).
+   `MAX_USD` only bounds what Uptrade itself will quote — it doesn't raise Morapay's own limits.
+   Their docs list a GHS mobile-money buy/sell limit of 2,900 GHS (roughly $190–200 at typical
+   rates) and an NGN bank limit up to 5,000,000 NGN. An order priced above whatever Morapay's own
+   rail allows will simply fail at the auto-send/auto-sell step and fall back to
+   `awaiting_manual_payout` — same safe behavior as going over `AUTO_CAP_USD`, just via a different
+   limit. So raising `MAX_USD` well past that (e.g. to $1,000) is safe to do, but expect most
+   orders above roughly $200 to need manual handling regardless of `AUTO_CAP_USD`, until/unless
+   Morapay confirms higher limits for your account.
 7. Set the secrets (never paste these into the website or into chat):
    ```
    wrangler secret put BYBIT_KEY
