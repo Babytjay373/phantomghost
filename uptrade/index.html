@@ -98,7 +98,7 @@ footer p{max-width:80ch;margin-top:10px}
   <a class="logo" href="#top"><i><svg viewBox="0 0 24 24"><path d="M5 15l7-7 7 7"/></svg></i>Uptrade</a>
   <button class="menu" id="menu" aria-label="Menu" aria-expanded="false">☰</button>
   <div class="links" id="links">
-    <a href="#how">How it works</a><a href="#faq">FAQ</a><a href="account.html">Keep &amp; convert</a><a href="order.html">Track order</a>
+    <a href="#how">How it works</a><a href="#faq">FAQ</a><a href="account.html">Convert</a><a href="order.html">Track order</a>
     <a class="btn btn-g" href="#buy">Buy now</a>
   </div>
 </div></nav>
@@ -115,10 +115,21 @@ footer p{max-width:80ch;margin-top:10px}
     <form id="form" novalidate>
       <label class="l" for="coin">Coin</label>
       <select class="f" id="coin"></select>
+
+      <label class="l" for="convert-toggle" style="display:flex;align-items:center;gap:8px;cursor:pointer;margin-top:14px">
+        <input type="checkbox" id="convert-toggle" style="width:auto;margin:0;accent-color:var(--g)">
+        <span>Convert to <span id="convert-target-label"></span> before sending</span>
+      </label>
+      <div id="convert-fields" hidden>
+        <p class="hint">Converting needs a quick one-time ID check. <a href="account.html" target="_blank" rel="noopener">Verify and get your account key</a>, then paste it here.</p>
+        <input class="f" id="account-key" placeholder="ak_…" autocomplete="off" spellcheck="false">
+        <p class="hint" id="account-key-h"></p>
+      </div>
+
       <label class="l" for="amt">Amount (USD)</label>
       <input class="f num" id="amt" inputmode="decimal" autocomplete="off">
       <p class="hint" id="amt-h"></p>
-      <div class="est" aria-live="polite"><small>You receive (estimate)</small><b class="num" id="est-v">—</b><em id="est-n">Enter an amount</em></div>
+      <div class="est" aria-live="polite"><small id="est-label">You receive (estimate)</small><b class="num" id="est-v">—</b><em id="est-n">Enter an amount</em></div>
       <label class="l" for="wallet">Your wallet address</label>
       <input class="f" id="wallet" placeholder="Paste your address" autocomplete="off" spellcheck="false">
       <p class="hint" id="wallet-h">Double-check the address and network. Crypto sent to a wrong address can't be recovered.</p>

@@ -163,19 +163,25 @@ function validateOrder(body, opts) {
   if (!coins[coin]) return { ok: false, error: "Unknown coin." };
   var usd = parseFloat(body.usd);
   if (!isFinite(usd) || usd < minUsd || usd > maxUsd) return { ok: false, error: "Amount must be between $" + minUsd + " and $" + maxUsd + "." };
-  // "keep" orders credit a custodial balance instead of sending anywhere, so no destination wallet
-  // is needed for them — see ledger.js. accountKey identifies which balance to credit; index.js
-  // mints a fresh one when a keep order arrives with none, and also gates keep orders on KYC.
-  var keep = !!body.keep;
+  // Optional: convert the bought coin into the other one before it's sent (see index.js's
+  // attemptAutoSend). Converting is gated on KYC, same reasoning as any custodial-adjacent step —
+  // Uptrade briefly holds the customer's money as it sources the other coin, same as the hybrid
+  // margin design, just for one order instead of a standing balance.
+  var convertTo = String(body.convertTo || "").trim().toLowerCase() || null;
+  if (convertTo) {
+    if (convertTo === coin) return { ok: false, error: "Pick a different coin to convert to." };
+    if (!coins[convertTo]) return { ok: false, error: "Unknown coin to convert to." };
+  }
+  var sendCoin = convertTo || coin;
   var wallet = String(body.wallet || "").trim();
-  if (!keep && !coins[coin].test(wallet)) return { ok: false, error: "That doesn't look like a valid " + coin.toUpperCase() + " address." };
-  var accountKey = keep ? String(body.accountKey || "").trim() : null;
+  if (!coins[sendCoin].test(wallet)) return { ok: false, error: "That doesn't look like a valid " + sendCoin.toUpperCase() + " address." };
+  var accountKey = convertTo ? String(body.accountKey || "").trim() : null;
   // index.js checks accountKey is real and KYC-approved before this order is accepted (that needs
   // KV, so it can't happen in this pure validator) — this just rejects the obviously-missing case.
-  if (keep && !accountKey) return { ok: false, error: "Complete KYC first to get an account key for keeping coins." };
+  if (convertTo && !accountKey) return { ok: false, error: "Complete KYC first to get an account key for converting coins." };
   var contact = String(body.contact || "").trim();
   if (!contact) return { ok: false, error: "Add a way to reach you (email or WhatsApp)." };
-  return { ok: true, coin: coin, usd: usd, wallet: wallet, contact: contact, keep: keep, accountKey: accountKey };
+  return { ok: true, coin: coin, usd: usd, wallet: wallet, contact: contact, convertTo: convertTo, accountKey: accountKey };
 }
 
 /* An order's lifecycle: pending_payment -> paid -> (sent | awaiting_manual_payout) | expired */
@@ -186,12 +192,12 @@ function newOrder(input, rates, env) {
   return {
     id: makeReference(),
     coin: input.coin, usd: input.usd, wallet: input.wallet, contact: input.contact,
-    keep: !!input.keep, accountKey: input.accountKey || null,
+    convertTo: input.convertTo || null, accountKey: input.accountKey || null,
     fiat: quote.fiat, fiatAmount: quote.fiatAmount, coinBuyRate: quote.coinBuyRate, coinQty: quote.coinQty,
     costFiatAmount: quote.costFiatAmount,
-    // A kept order never auto-sends anywhere (it's credited to a balance instead — see index.js's
-    // webhook handler), so it's never "auto-eligible" in the send-coin sense regardless of amount.
-    autoEligible: !input.keep && isAutoEligible(input.usd, parseFloat((env && env.AUTO_CAP_USD) || "30"), input.coin),
+    // Auto-send eligibility is about the coin that actually ships, not the one priced — both are
+    // always in MORAPAY_COINS today, but this stays correct if that ever stops being true.
+    autoEligible: isAutoEligible(input.usd, parseFloat((env && env.AUTO_CAP_USD) || "30"), input.convertTo || input.coin),
     status: "pending_payment",
     createdAt: now,
     expiresAt: now + 15 * 60 * 1000   // 15 minutes to pay before the locked rate goes stale
@@ -470,9 +476,9 @@ async function handleCreateOrder(req, env) {
   try { body = await req.json(); } catch (e) { return json({ error: "Bad request body." }, 400, cors(env)); }
   var v = validateOrder(body, { minUsd: parseFloat(env.MIN_USD || "3"), maxUsd: parseFloat(env.MAX_USD || "500") });
   if (!v.ok) return json({ error: v.error }, 400, cors(env));
-  if (v.keep) {
-    var keepBalance = await readBalance(env, v.accountKey);
-    if (!isKycApproved(keepBalance)) return json({ error: "That account key hasn't completed KYC yet. Start at POST /kyc/start." }, 403, cors(env));
+  if (v.convertTo) {
+    var orderKycBalance = await readBalance(env, v.accountKey);
+    if (!isKycApproved(orderKycBalance)) return json({ error: "That account key hasn't completed KYC yet. Start at POST /kyc/start." }, 403, cors(env));
   }
   var rates;
   try { rates = await getRates(env); } catch (e) { return json({ error: "Rates unavailable right now, try again shortly." }, 503, cors(env)); }
@@ -491,7 +497,7 @@ async function handleCreateOrder(req, env) {
   await alert(env, "New order " + order.id, order.usd + " USD of " + order.coin.toUpperCase() + " -> pay " + order.fiat + " " + order.fiatAmount + ", ref " + order.id, "default");
   return json({
     id: order.id, payReference: order.id, payAmount: order.fiatAmount, payCurrency: order.fiat,
-    coin: order.coin, coinQty: order.coinQty, expiresAt: order.expiresAt, status: order.status,
+    coin: order.coin, coinQty: order.coinQty, convertTo: order.convertTo, expiresAt: order.expiresAt, status: order.status,
     morapaySessionId: order.morapaySessionId, morapaySessionSecret: order.morapaySessionSecret
   }, 200, cors(env));
 }
@@ -505,7 +511,8 @@ async function handleGetOrder(id, env) {
     await env.ORDERS.put(id, JSON.stringify(order), { expirationTtl: 60 * 60 * 24 });
   }
   return json({
-    id: order.id, status: order.status, coin: order.coin, coinQty: order.coinQty,
+    id: order.id, status: order.status, coin: order.coin, coinQty: order.coinQty, convertTo: order.convertTo,
+    deliveredQty: order.deliveredQty || null, deliveredCoin: order.deliveredCoin || null,
     payAmount: order.fiatAmount, payCurrency: order.fiat, txid: order.txid || null,
     morapaySessionId: order.morapaySessionId, morapaySessionSecret: order.morapaySessionSecret
   }, 200, cors(env));
@@ -514,9 +521,16 @@ async function handleGetOrder(id, env) {
 /* Attempts the hybrid-margin buy: Uptrade's own Morapay balance funds a buy for costFiatAmount
    (less than what the customer paid), sending the coin to the customer's wallet. Omits
    payment_method/phone_number on purpose — see morapay.js's createBuy comment for why, and why
-   any failure here falls back to a manual alert rather than guessing. */
+   any failure here falls back to a manual alert rather than guessing.
+
+   If order.convertTo is set, this buys THAT coin instead of order.coin, for the same
+   costFiatAmount — Morapay's own rate for the swap is what the customer actually gets, so no
+   extra conversion math is needed here. The quantity actually delivered comes back on the buy's
+   own `receive` field; handleMorapayWebhook stores that for display since order.coinQty was
+   priced in the original coin, not the delivered one. */
 async function attemptAutoSend(env, order) {
-  var quote = await createQuote(env, "buy", order.costFiatAmount.toFixed(2), order.fiat, order.coin.toUpperCase(), "mobile_money", "GH");
+  var sendCoin = order.convertTo || order.coin;
+  var quote = await createQuote(env, "buy", order.costFiatAmount.toFixed(2), order.fiat, sendCoin.toUpperCase(), "mobile_money", "GH");
   var buy = await createBuy(env, quote.quote_id, order.wallet, order.id + "-buy");
   if (buy.status !== "succeeded") throw new Error("Morapay buy created but not yet confirmed (status: " + buy.status + ")");
   return buy;
@@ -550,29 +564,41 @@ async function handleMorapayWebhook(req, env) {
 
   // A Morapay Checkout session is created for one fixed amount, so there's no partial-payment /
   // amount-mismatch case to guard here the way a generic payment reference would need.
-  if (order.keep) {
-    // Kept orders never trigger a Morapay buy here — the coin is simply credited to the
-    // customer's custodial balance. Uptrade's own Morapay fiat balance already holds what backs
-    // this credit (the customer just paid it), so nothing needs to move until a later withdrawal.
-    var keepBalance = await readBalance(env, order.accountKey);
-    await writeBalance(env, order.accountKey, creditBalance(keepBalance, order.coin, order.coinQty));
-    order.status = "kept";
-    await alert(env, "Kept " + order.coin.toUpperCase() + " for " + order.id, "Paid, credited " + order.coinQty + " " + order.coin.toUpperCase() + " to balance " + order.accountKey + ". No action needed.", "default");
-  } else if (order.autoEligible) {
+  var sendCoin = order.convertTo || order.coin;
+  if (order.autoEligible) {
     try {
       var buy = await attemptAutoSend(env, order);
       order.status = "sent"; order.txid = buy.id;
-      await alert(env, "Sent " + order.coin.toUpperCase() + " for " + order.id, "Paid, auto-sent to " + order.wallet + ". No action needed.", "default");
+      if (order.convertTo) { order.deliveredCoin = sendCoin; order.deliveredQty = buy.receive && buy.receive.amount; }
+      await alert(env, "Sent " + sendCoin.toUpperCase() + " for " + order.id, "Paid, auto-sent to " + order.wallet + ". No action needed.", "default");
     } catch (e) {
       order.status = "awaiting_manual_payout";
-      await alert(env, "Auto-send failed for " + order.id, "Paid but the automatic Morapay buy failed: " + e.message + ". Send " + order.coinQty + " " + order.coin.toUpperCase() + " to " + order.wallet + " by hand.", "urgent");
+      await alert(env, "Auto-send failed for " + order.id, "Paid but the automatic Morapay buy failed: " + e.message + ". " + manualSendInstruction(order, sendCoin, null) + " by hand.", "urgent");
     }
   } else {
     order.status = "awaiting_manual_payout";
-    await alert(env, "Payment confirmed for " + order.id, "Above the auto-send cap, or not an auto-eligible coin. Send " + order.coinQty + " " + order.coin.toUpperCase() + " to " + order.wallet + " when you're up.", "high");
+    var estimate = null;
+    if (order.convertTo) { try { estimate = await estimateConvertedQty(env, order, sendCoin); } catch (e) {} }
+    await alert(env, "Payment confirmed for " + order.id, "Above the auto-send cap, or not an auto-eligible coin. " + manualSendInstruction(order, sendCoin, estimate) + " when you're up.", "high");
   }
   await env.ORDERS.put(order.id, JSON.stringify(order), { expirationTtl: 60 * 60 * 24 });
   return new Response("ok", { status: 200 });
+}
+
+/* For a converted order's manual-payout alert: an approximate quantity in the coin that's
+   actually being sent, using Uptrade's own unmarked reference rates (same margin-free math as
+   ledger.js's convertBalance) — just an estimate for whoever sends it by hand, since the real
+   amount is whatever Morapay's own quote gives at send time. */
+async function estimateConvertedQty(env, order, sendCoin) {
+  var rates = await getRates(env);
+  var fromRef = rates && rates[order.coin] && rates[order.coin].ref, toRef = rates && rates[sendCoin] && rates[sendCoin].ref;
+  if (!isFinite(fromRef) || !isFinite(toRef) || !toRef) return null;
+  return (order.coinQty * fromRef) / toRef;
+}
+function manualSendInstruction(order, sendCoin, estimate) {
+  if (!order.convertTo) return "Send " + order.coinQty + " " + sendCoin.toUpperCase() + " to " + order.wallet;
+  var qtyText = estimate ? ("~" + estimate) : "the equivalent of " + order.coinQty + " " + order.coin.toUpperCase();
+  return "Convert and send " + qtyText + " " + sendCoin.toUpperCase() + " to " + order.wallet;
 }
 
 /* Starts a Morapay-hosted KYC session for a new or existing account key. Morapay collects and

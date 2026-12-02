@@ -36,18 +36,15 @@
       title: "This quote has expired",
       lede: function () { return "Orders lock a rate for 15 minutes. This one wasn't paid in time. Start a new order from the buy page to get a fresh quote."; },
       step: 0
-    },
-    kept: {
-      cls: "st-sent", badge: "Kept",
-      title: "Credited to your Uptrade balance",
-      lede: function (o) { return "Payment confirmed and " + fmtCoin(o) + " credited to your Uptrade balance."; },
-      step: 3
     }
   };
 
   function fmtCoin(o) {
-    var dp = o.coin === "btc" ? 8 : 6;
-    return Number(o.coinQty).toLocaleString("en-US", { maximumFractionDigits: dp }) + " " + o.coin.toUpperCase();
+    // A converted order delivers a different coin/amount than the one priced — show the real
+    // delivered figures once they're known (after it's actually sent), the estimate until then.
+    if (o.deliveredQty && o.deliveredCoin) return Number(o.deliveredQty).toLocaleString("en-US", { maximumFractionDigits: o.deliveredCoin === "btc" ? 8 : 6 }) + " " + o.deliveredCoin.toUpperCase();
+    var coin = o.convertTo || o.coin, dp = coin === "btc" ? 8 : 6;
+    return Number(o.coinQty).toLocaleString("en-US", { maximumFractionDigits: dp }) + " " + coin.toUpperCase() + (o.convertTo ? " (converted from " + o.coin.toUpperCase() + ")" : "");
   }
 
   var timer = null, tries = 0, currentOrder = null;

@@ -19,6 +19,19 @@
   $("#amt").min = MIN; $("#amt").max = MAX; $("#amt").placeholder = String(MIN);
   $("#amt-range").textContent = "Between $" + MIN + " and $" + MAX + ".";
 
+  /* convert-before-send: the only other coin there is, since Uptrade sells just USDT/BTC */
+  function otherCoin(c) { return COINS[c === COINS[0] ? 1 : 0]; }
+  function convertOn() { return $("#convert-toggle").checked; }
+  function targetCoin() { var c = COINS[+coinSel.value]; return convertOn() ? otherCoin(c) : c; }
+  function renderConvertLabel() { $("#convert-target-label").textContent = otherCoin(COINS[+coinSel.value]).sym; }
+  renderConvertLabel();
+  $("#convert-toggle").addEventListener("change", function () {
+    $("#convert-fields").hidden = !convertOn();
+    $("#est-label").textContent = convertOn() ? "You receive (estimate, after converting)" : "You receive (estimate)";
+    estimate(); validateWallet(true);
+  });
+  $("#account-key").addEventListener("input", function () { $("#account-key-h").textContent = ""; });
+
   var nav = $("#nav"), menu = $("#menu");
   menu.addEventListener("click", function () { var o = nav.classList.toggle("open"); menu.setAttribute("aria-expanded", o); });
   $$("#links a").forEach(function (a) { a.addEventListener("click", function () { nav.classList.remove("open"); menu.setAttribute("aria-expanded", "false"); }); });
@@ -64,17 +77,25 @@
     var line = "Rate: 1 " + c.sym + " = " + fiat() + " " + f2(q.buy) + ". Updated " + age + "s ago. Final rate is confirmed in chat.";
     if (!a) { v.textContent = "—"; n.textContent = line; return; }
     var fiatPerUsd = rates.fiatPerUsd;                // USDT's own P2P rate doubles as the fiat-per-dollar rate
-    v.textContent = fiatPerUsd
-      ? ((a * fiatPerUsd) / q.buy).toLocaleString("en-US", { maximumFractionDigits: c.sym === "BTC" ? 8 : 6 }) + " " + c.sym
-      : "Quoted in chat";
+    if (!fiatPerUsd) { v.textContent = "Quoted in chat"; n.textContent = line; return; }
+    var qty = (a * fiatPerUsd) / q.buy, tgt = c;
+    if (convertOn()) {
+      tgt = otherCoin(c);
+      var tq = rates[tgt.k];
+      // Converted amount, priced margin-free (both sides at the unmarked reference rate) — the
+      // margin was already paid once, in the price locked for the bought coin.
+      if (tq && isFinite(q.ref) && isFinite(tq.ref) && tq.ref > 0) qty = qty * (q.ref / tq.ref);
+      else { v.textContent = "—"; n.textContent = "Can't estimate the converted amount right now."; return; }
+    }
+    v.textContent = qty.toLocaleString("en-US", { maximumFractionDigits: tgt.sym === "BTC" ? 8 : 6 }) + " " + tgt.sym;
     n.textContent = line;
   }
-  coinSel.addEventListener("change", function () { estimate(); validateWallet(true); });
+  coinSel.addEventListener("change", function () { renderConvertLabel(); estimate(); validateWallet(true); });
   $("#amt").addEventListener("input", estimate);
 
-  /* wallet validation */
+  /* wallet validation — against whichever coin is actually being sent */
   function validateWallet(soft) {
-    var w = $("#wallet").value.trim(), h = $("#wallet-h"), c = COINS[+coinSel.value];
+    var w = $("#wallet").value.trim(), h = $("#wallet-h"), c = targetCoin();
     if (!w) { h.className = "hint"; h.textContent = "Double-check the address and network. Crypto sent to a wrong address can't be recovered."; return !soft ? false : true; }
     var ok = c.re.test(w);
     h.className = "hint " + (ok ? "ok" : "bad");
@@ -89,11 +110,13 @@
     if (CFG.apiBase) return CFG.apiBase.replace(/\/$/, "");
     return (CFG.ratesUrl || "").replace(/\/rates\/?$/, "");
   }
-  function emailWhatsappFallback(c, a, w, who, reach) {
+  function emailWhatsappFallback(c, a, w, who, reach, conv) {
     var q = rates && rates[c.k];
     var subj = "Buy " + c.sym + ": $" + a;
-    var lines = ["Trade: Buy crypto", "Coin: " + c.name + " (" + c.sym + ")", "Network: " + c.net,
-      "Amount: $" + a + " USD", "Rate shown: " + (q ? fiat() + " " + f2(q.buy) + " per " + c.sym : "n/a"), "Wallet: " + w];
+    var lines = ["Trade: Buy crypto", "Coin: " + c.name + " (" + c.sym + ")",
+      "Amount: $" + a + " USD", "Rate shown: " + (q ? fiat() + " " + f2(q.buy) + " per " + c.sym : "n/a")];
+    if (conv) lines.push("Convert to: " + conv.sym + " before sending", "Wallet (" + conv.sym + "): " + w);
+    else lines.push("Network: " + c.net, "Wallet: " + w);
     var body = "Hi Uptrade,\n\nI'd like a quote.\n\n" + lines.join("\n") + "\n\nName: " + who + "\nContact: " + reach + "\n";
     var any = false, alt = $("#alt");
     if (CFG.contactEmail) {
@@ -116,17 +139,20 @@
     if (!who || !reach) return say("Add your name and how to reach you.");
     var c = COINS[+coinSel.value], a = checkAmount();
     if (!a) return say("Enter an amount between $" + MIN + " and $" + MAX + ".");
+    var conv = convertOn() ? otherCoin(c) : null;
     var w = $("#wallet").value.trim();
     if (!w) return say("Paste your wallet address.");
-    if (!validateWallet()) return say("Fix the wallet address first. It doesn't match the " + c.net + " network.");
+    if (!validateWallet()) return say("Fix the wallet address first. It doesn't match the " + targetCoin().net + " network.");
+    var accountKey = conv ? $("#account-key").value.trim() : "";
+    if (conv && !accountKey) { $("#account-key-h").className = "hint bad"; $("#account-key-h").textContent = "Verify first to get an account key."; return say("Add your account key, or turn off converting."); }
 
-    if (!apiBase()) return emailWhatsappFallback(c, a, w, who, reach);
+    if (!apiBase()) return emailWhatsappFallback(c, a, w, who, reach, conv);
 
     var go = $("#go"); go.disabled = true; go.textContent = "Setting up your order…";
     say("");
     fetch(apiBase() + "/order", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ coin: c.k, usd: a, wallet: w, contact: reach })
+      body: JSON.stringify({ coin: c.k, usd: a, wallet: w, contact: reach, convertTo: conv ? conv.k : undefined, accountKey: conv ? accountKey : undefined })
     })
       .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, body: j }; }); })
       .then(function (res) {
@@ -136,7 +162,7 @@
       .catch(function () {
         go.disabled = false; go.textContent = "Request quote";
         say("Could not reach the order service. You can still request a quote directly:", true);
-        emailWhatsappFallback(c, a, w, who, reach);
+        emailWhatsappFallback(c, a, w, who, reach, conv);
       });
   });
 })();

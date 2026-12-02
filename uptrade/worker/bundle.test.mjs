@@ -151,7 +151,8 @@ var usdtEvmWallet = "0x742d35Cc6634C0532925a3b844Bc9e7595f0bEb0";
   console.log("redelivered webhook is idempotent");
 }
 
-/* ── KYC + custodial balance: start KYC, get approved, keep a buy, convert, withdraw ── */
+/* ── KYC + convert-before-send: start KYC, get approved, buy one coin, convert & send as another ── */
+var bcWallet = "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq";
 {
   kycStatus = "pending";
   var startRes = await worker.fetch(req("POST", "/kyc/start", JSON.stringify({ email: "a@b.com" })), env, ctx);
@@ -161,56 +162,53 @@ var usdtEvmWallet = "0x742d35Cc6634C0532925a3b844Bc9e7595f0bEb0";
   assert.equal(started.status, "pending");
   var accountKey = started.accountKey;
 
-  // A keep order is refused before KYC is approved, even with a real (pending) account key
-  var refused = await worker.fetch(req("POST", "/order", JSON.stringify({ coin: "usdt", usd: "20", keep: true, accountKey: accountKey, contact: "a@b.com" })), env, ctx);
-  assert.equal(refused.status, 403, "keep orders must be gated on KYC approval, not just having an account key");
+  // A convert order is refused before KYC is approved, even with a real (pending) account key
+  var refused = await worker.fetch(req("POST", "/order", JSON.stringify({ coin: "usdt", usd: "20", convertTo: "btc", wallet: bcWallet, accountKey: accountKey, contact: "a@b.com" })), env, ctx);
+  assert.equal(refused.status, 403, "convert orders must be gated on KYC approval, not just having an account key");
 
   kycStatus = "approved";
   var statusRes = await worker.fetch(req("GET", "/kyc/" + accountKey), env, ctx);
   var statusBody = await statusRes.json();
   assert.equal(statusBody.status, "approved");
 
-  var keepRes = await worker.fetch(req("POST", "/order", JSON.stringify({ coin: "usdt", usd: "20", keep: true, accountKey: accountKey, contact: "a@b.com" })), env, ctx);
-  assert.equal(keepRes.status, 200, "a keep order is accepted once KYC is approved");
-  var keepOrder = await keepRes.json();
-  var keepBody = morapayWebhookBody(keepOrder.id, "COMPLETED");
-  var keepWh = await worker.fetch(req("POST", "/webhook/morapay", keepBody, { "morapay-signature": sign(keepBody) }), env, ctx);
-  assert.equal(keepWh.status, 200);
-  var keptOrderCheck = await (await worker.fetch(req("GET", "/order/" + keepOrder.id), env, ctx)).json();
-  assert.equal(keptOrderCheck.status, "kept", "a kept order's own status reflects the credit, not sent/awaiting_manual_payout");
+  // under the cap: pays in USDT terms, auto-sends BTC to the BTC wallet given
+  var convRes = await worker.fetch(req("POST", "/order", JSON.stringify({ coin: "usdt", usd: "20", convertTo: "btc", wallet: bcWallet, accountKey: accountKey, contact: "a@b.com" })), env, ctx);
+  assert.equal(convRes.status, 200, "a convert order is accepted once KYC is approved");
+  var convOrder = await convRes.json();
+  assert.equal(convOrder.coin, "usdt"); assert.equal(convOrder.convertTo, "btc");
+  var convBody = morapayWebhookBody(convOrder.id, "COMPLETED");
+  var convWh = await worker.fetch(req("POST", "/webhook/morapay", convBody, { "morapay-signature": sign(convBody) }), env, ctx);
+  assert.equal(convWh.status, 200);
+  var convCheck = await (await worker.fetch(req("GET", "/order/" + convOrder.id), env, ctx)).json();
+  assert.equal(convCheck.status, "sent", "an under-cap convert order still auto-sends, just as the converted coin");
+  assert.equal(convCheck.deliveredCoin, "btc");
+  assert.ok(convCheck.deliveredQty, "the actually-delivered quantity from Morapay's own buy must be recorded");
 
-  var bal1 = await (await worker.fetch(req("GET", "/balance/" + accountKey), env, ctx)).json();
-  assert.ok(bal1.usdt > 0, "the bought USDT must land in the custodial balance");
-  assert.equal(bal1.btc, 0);
-  assert.equal(bal1.kycStatus, "approved");
+  // over the cap: falls back to manual payout, same as a non-converted order, with no coin ever lost or sent wrong
+  var convRes2 = await worker.fetch(req("POST", "/order", JSON.stringify({ coin: "usdt", usd: "100", convertTo: "btc", wallet: bcWallet, accountKey: accountKey, contact: "a@b.com" })), env, ctx);
+  var convOrder2 = await convRes2.json();
+  var convBody2 = morapayWebhookBody(convOrder2.id, "COMPLETED");
+  await worker.fetch(req("POST", "/webhook/morapay", convBody2, { "morapay-signature": sign(convBody2) }), env, ctx);
+  var convCheck2 = await (await worker.fetch(req("GET", "/order/" + convOrder2.id), env, ctx)).json();
+  assert.equal(convCheck2.status, "awaiting_manual_payout", "an over-cap convert order falls back to manual, exactly like a non-converted one");
 
-  // convert all the held USDT into BTC, margin-free at the reference rate
-  var convRes = await worker.fetch(req("POST", "/balance/" + accountKey + "/convert", JSON.stringify({ fromCoin: "usdt", toCoin: "btc", amount: bal1.usdt })), env, ctx);
-  assert.equal(convRes.status, 200);
-  var bal2 = await (await worker.fetch(req("GET", "/balance/" + accountKey), env, ctx)).json();
-  assert.equal(bal2.usdt, 0);
-  assert.ok(bal2.btc > 0, "the converted amount must land as BTC");
-
-  // withdraw the BTC to an external wallet: a real Morapay buy is performed, debit sticks on success
-  var wdRes = await worker.fetch(req("POST", "/balance/" + accountKey + "/withdraw", JSON.stringify({ coin: "btc", qty: bal2.btc, wallet: usdtEvmWallet })), env, ctx);
-  assert.equal(wdRes.status, 200);
-  var afterWithdraw = await (await worker.fetch(req("GET", "/balance/" + accountKey), env, ctx)).json();
-  assert.equal(afterWithdraw.btc, 0, "a successful withdrawal debits the balance");
-
-  // a failed withdrawal buy must roll the debit back, never lose the customer's balance
-  var seedRes = await worker.fetch(req("POST", "/order", JSON.stringify({ coin: "usdt", usd: "10", keep: true, accountKey: accountKey, contact: "a@b.com" })), env, ctx);
-  var seedOrder = await seedRes.json();
-  var seedBody = morapayWebhookBody(seedOrder.id, "COMPLETED");
-  await worker.fetch(req("POST", "/webhook/morapay", seedBody, { "morapay-signature": sign(seedBody) }), env, ctx);
-  var seeded = await (await worker.fetch(req("GET", "/balance/" + accountKey), env, ctx)).json();
-  assert.ok(seeded.usdt > 0);
+  // a failed auto-send on a convert order also falls back to manual, never silently sends the wrong coin
   buyBehavior = "network_error";
-  var failedWd = await worker.fetch(req("POST", "/balance/" + accountKey + "/withdraw", JSON.stringify({ coin: "usdt", qty: seeded.usdt, wallet: usdtEvmWallet })), env, ctx);
-  assert.equal(failedWd.status, 503);
-  var afterFailedWithdraw = await (await worker.fetch(req("GET", "/balance/" + accountKey), env, ctx)).json();
-  assert.equal(afterFailedWithdraw.usdt, seeded.usdt, "a failed withdrawal buy must be rolled back, not silently lose the balance");
+  var convRes3 = await worker.fetch(req("POST", "/order", JSON.stringify({ coin: "usdt", usd: "20", convertTo: "btc", wallet: bcWallet, accountKey: accountKey, contact: "a@b.com" })), env, ctx);
+  var convOrder3 = await convRes3.json();
+  var convBody3 = morapayWebhookBody(convOrder3.id, "COMPLETED");
+  await worker.fetch(req("POST", "/webhook/morapay", convBody3, { "morapay-signature": sign(convBody3) }), env, ctx);
+  var convCheck3 = await (await worker.fetch(req("GET", "/order/" + convOrder3.id), env, ctx)).json();
+  assert.equal(convCheck3.status, "awaiting_manual_payout", "a failed convert auto-send falls back to manual");
   buyBehavior = "succeed";
-  console.log("KYC + custodial balance (keep, convert, withdraw, withdrawal rollback) passed");
+
+  // the standing-balance routes stay in the code for later use, even though no order flow feeds
+  // them now — confirm they still work standalone (KYC-approved, empty balance, since nothing
+  // ever credits one anymore)
+  var standingBal = await (await worker.fetch(req("GET", "/balance/" + accountKey), env, ctx)).json();
+  assert.equal(standingBal.usdt, 0); assert.equal(standingBal.btc, 0); assert.equal(standingBal.kycStatus, "approved");
+
+  console.log("KYC + convert-before-send (under cap, over cap, failed auto-send) passed");
 }
 
 /* ── rejections: bad coin, LTC no longer orderable, unknown route ── */

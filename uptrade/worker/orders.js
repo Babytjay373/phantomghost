@@ -45,19 +45,25 @@ export function validateOrder(body, opts) {
   if (!coins[coin]) return { ok: false, error: "Unknown coin." };
   var usd = parseFloat(body.usd);
   if (!isFinite(usd) || usd < minUsd || usd > maxUsd) return { ok: false, error: "Amount must be between $" + minUsd + " and $" + maxUsd + "." };
-  // "keep" orders credit a custodial balance instead of sending anywhere, so no destination wallet
-  // is needed for them — see ledger.js. accountKey identifies which balance to credit; index.js
-  // mints a fresh one when a keep order arrives with none, and also gates keep orders on KYC.
-  var keep = !!body.keep;
+  // Optional: convert the bought coin into the other one before it's sent (see index.js's
+  // attemptAutoSend). Converting is gated on KYC, same reasoning as any custodial-adjacent step —
+  // Uptrade briefly holds the customer's money as it sources the other coin, same as the hybrid
+  // margin design, just for one order instead of a standing balance.
+  var convertTo = String(body.convertTo || "").trim().toLowerCase() || null;
+  if (convertTo) {
+    if (convertTo === coin) return { ok: false, error: "Pick a different coin to convert to." };
+    if (!coins[convertTo]) return { ok: false, error: "Unknown coin to convert to." };
+  }
+  var sendCoin = convertTo || coin;
   var wallet = String(body.wallet || "").trim();
-  if (!keep && !coins[coin].test(wallet)) return { ok: false, error: "That doesn't look like a valid " + coin.toUpperCase() + " address." };
-  var accountKey = keep ? String(body.accountKey || "").trim() : null;
+  if (!coins[sendCoin].test(wallet)) return { ok: false, error: "That doesn't look like a valid " + sendCoin.toUpperCase() + " address." };
+  var accountKey = convertTo ? String(body.accountKey || "").trim() : null;
   // index.js checks accountKey is real and KYC-approved before this order is accepted (that needs
   // KV, so it can't happen in this pure validator) — this just rejects the obviously-missing case.
-  if (keep && !accountKey) return { ok: false, error: "Complete KYC first to get an account key for keeping coins." };
+  if (convertTo && !accountKey) return { ok: false, error: "Complete KYC first to get an account key for converting coins." };
   var contact = String(body.contact || "").trim();
   if (!contact) return { ok: false, error: "Add a way to reach you (email or WhatsApp)." };
-  return { ok: true, coin: coin, usd: usd, wallet: wallet, contact: contact, keep: keep, accountKey: accountKey };
+  return { ok: true, coin: coin, usd: usd, wallet: wallet, contact: contact, convertTo: convertTo, accountKey: accountKey };
 }
 
 /* An order's lifecycle: pending_payment -> paid -> (sent | awaiting_manual_payout) | expired */
@@ -68,12 +74,12 @@ export function newOrder(input, rates, env) {
   return {
     id: makeReference(),
     coin: input.coin, usd: input.usd, wallet: input.wallet, contact: input.contact,
-    keep: !!input.keep, accountKey: input.accountKey || null,
+    convertTo: input.convertTo || null, accountKey: input.accountKey || null,
     fiat: quote.fiat, fiatAmount: quote.fiatAmount, coinBuyRate: quote.coinBuyRate, coinQty: quote.coinQty,
     costFiatAmount: quote.costFiatAmount,
-    // A kept order never auto-sends anywhere (it's credited to a balance instead — see index.js's
-    // webhook handler), so it's never "auto-eligible" in the send-coin sense regardless of amount.
-    autoEligible: !input.keep && isAutoEligible(input.usd, parseFloat((env && env.AUTO_CAP_USD) || "30"), input.coin),
+    // Auto-send eligibility is about the coin that actually ships, not the one priced — both are
+    // always in MORAPAY_COINS today, but this stays correct if that ever stops being true.
+    autoEligible: isAutoEligible(input.usd, parseFloat((env && env.AUTO_CAP_USD) || "30"), input.convertTo || input.coin),
     status: "pending_payment",
     createdAt: now,
     expiresAt: now + 15 * 60 * 1000   // 15 minutes to pay before the locked rate goes stale
