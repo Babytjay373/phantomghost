@@ -36,6 +36,12 @@
       title: "This quote has expired",
       lede: function () { return "Orders lock a rate for 15 minutes. This one wasn't paid in time. Start a new order from the buy page to get a fresh quote."; },
       step: 0
+    },
+    kept: {
+      cls: "st-sent", badge: "Kept",
+      title: "Credited to your Uptrade balance",
+      lede: function (o) { return "Payment confirmed and " + fmtCoin(o) + " credited to your Uptrade balance."; },
+      step: 3
     }
   };
 
