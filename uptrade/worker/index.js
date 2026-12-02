@@ -22,10 +22,12 @@
 */
 import { getRates } from "./rates.js";
 import { validateOrder, newOrder, isExpired } from "./orders.js";
-import { createCheckout, createQuote, createBuy, verifyMorapayWebhook } from "./morapay.js";
+import { validateSellOrder, checkSellBounds, newSellOrder, isSellExpired } from "./sell.js";
+import { createCheckout, createQuote, createBuy, createCryptoCollection, createSell, createRecipient, createPayout, verifyMorapayWebhook } from "./morapay.js";
 import { startKycSession, readKycSession } from "./kyc.js";
 import { makeAccountKey, parseBalance, creditBalance, debitBalance, convertBalance, isKycApproved } from "./ledger.js";
 import { alert } from "./alert.js";
+import { verifyTelegramSecret, sendTelegramMessage, findOrderReference, describeOrderStatus, describeSellOrderStatus, WELCOME_TEXT, HELP_TEXT, fallbackText } from "./telegram.js";
 
 function balanceKey(accountKey) { return "bal:" + accountKey; }
 async function readBalance(env, accountKey) { return parseBalance(await env.ORDERS.get(balanceKey(accountKey))); }
@@ -94,6 +96,122 @@ async function handleGetOrder(id, env) {
   }, 200, cors(env));
 }
 
+function sellKey(id) { return "sell:" + id; }
+
+/* Creates a sell order: locks what the customer will be paid, opens a crypto-collection deposit
+   address for them to send their coin to. Nothing is sold or paid out yet — that happens
+   synchronously inside the webhook once the deposit is confirmed (handleCryptoCollectionEvent). */
+async function handleCreateSellOrder(req, env) {
+  var body;
+  try { body = await req.json(); } catch (e) { return json({ error: "Bad request body." }, 400, cors(env)); }
+  var v = validateSellOrder(body, { minUsd: parseFloat(env.MIN_USD || "3"), maxUsd: parseFloat(env.MAX_USD || "500") });
+  if (!v.ok) return json({ error: v.error }, 400, cors(env));
+  var rates;
+  try { rates = await getRates(env); } catch (e) { return json({ error: "Rates unavailable right now, try again shortly." }, 503, cors(env)); }
+  var bounds = checkSellBounds(v.coinAmt, v.coin, rates, v.minUsd, v.maxUsd);
+  if (!bounds.ok) return json({ error: bounds.error }, 400, cors(env));
+  var order = newSellOrder(v, rates, env);
+  if (!order) return json({ error: "Could not price that coin right now." }, 503, cors(env));
+
+  try {
+    var collection = await createCryptoCollection(env, order.coinAmt.toFixed(6), order.coin.toUpperCase(), order.id, 3600);
+    order.collectionId = collection.id;
+    order.depositAddress = collection.deposit && collection.deposit.address;
+    order.depositAmount = (collection.deposit && collection.deposit.amount) || order.coinAmt;
+  } catch (e) {
+    return json({ error: "Could not open a deposit address right now, try again shortly." }, 503, cors(env));
+  }
+
+  await env.ORDERS.put(sellKey(order.id), JSON.stringify(order), { expirationTtl: 60 * 60 * 24 });
+  await alert(env, "New sell order " + order.id, order.coinAmt + " " + order.coin.toUpperCase() + " -> pay out " + order.fiat + " " + order.payoutFiatAmount + " via " + order.payoutMethod + ", ref " + order.id, "default");
+  return json({
+    id: order.id, status: order.status, coin: order.coin, coinAmt: order.coinAmt,
+    depositAddress: order.depositAddress, depositAmount: order.depositAmount,
+    payoutFiatAmount: order.payoutFiatAmount, payCurrency: order.fiat, expiresAt: order.expiresAt
+  }, 200, cors(env));
+}
+
+async function handleGetSellOrder(id, env) {
+  var raw = await env.ORDERS.get(sellKey(id));
+  if (!raw) return json({ error: "Sell order not found." }, 404, cors(env));
+  var order = JSON.parse(raw);
+  if (order.status === "awaiting_deposit" && isSellExpired(order)) {
+    order.status = "expired";
+    await env.ORDERS.put(sellKey(id), JSON.stringify(order), { expirationTtl: 60 * 60 * 24 });
+  }
+  return json({
+    id: order.id, status: order.status, coin: order.coin, coinAmt: order.coinAmt,
+    depositAddress: order.depositAddress, depositAmount: order.depositAmount,
+    payoutFiatAmount: order.payoutFiatAmount, payCurrency: order.fiat,
+    payoutTxid: order.payoutTxid || null
+  }, 200, cors(env));
+}
+
+/* Runs once the customer's crypto deposit is confirmed: sells it at Morapay's own rate (settling
+   to Uptrade's own balance — see morapay.js's createSell comment on why that's unconfirmed but
+   intended) and pays the customer the smaller, margin-adjusted amount locked at order time via a
+   separate merchant payout. Mirrors attemptAutoSend's fail-safe shape: any failure here falls
+   back to a manual alert with everything needed to finish it by hand, never a silent loss —
+   the crypto is already safely in Uptrade's Morapay balance by the time this runs regardless of
+   whether the rest of this function succeeds. */
+async function handleCryptoCollectionEvent(data, env) {
+  var reference = data && data.reference;
+  if (!reference) return new Response("ignored", { status: 200 });
+  var raw = await env.ORDERS.get(sellKey(reference));
+  if (!raw) { await alert(env, "Unmatched crypto deposit", "Collection " + (data.id || "") + " (ref " + reference + ") has no matching sell order.", "high"); return new Response("no matching order", { status: 200 }); }
+  var order = JSON.parse(raw);
+  if (order.status !== "awaiting_deposit") return new Response("already handled", { status: 200 });   // idempotent: webhooks can be redelivered
+
+  if (data.status === "expired") {
+    order.status = "expired";
+    await env.ORDERS.put(sellKey(order.id), JSON.stringify(order), { expirationTtl: 60 * 60 * 24 });
+    return new Response("ok", { status: 200 });
+  }
+  if (data.status === "underpaid" || data.status === "held") {
+    order.status = "awaiting_manual_payout";
+    await env.ORDERS.put(sellKey(order.id), JSON.stringify(order), { expirationTtl: 60 * 60 * 24 });
+    await alert(env, "Partial/held deposit for " + order.id, "Collection " + data.id + " came back '" + data.status + "' — review in the Morapay dashboard and sort out by hand.", "urgent");
+    return new Response("ok", { status: 200 });
+  }
+  if (data.status !== "paid") return new Response("ignored", { status: 200 });   // still pending
+
+  if (isSellExpired(order)) {
+    order.status = "awaiting_manual_payout";
+    await env.ORDERS.put(sellKey(order.id), JSON.stringify(order), { expirationTtl: 60 * 60 * 24 });
+    await alert(env, "Late deposit on expired sell order", order.id + " deposited after its payout quote expired. Review the rate and pay out manually.", "high");
+    return new Response("ok", { status: 200 });
+  }
+
+  var netAmount = parseFloat(data.net_amount || data.received_amount || (data.amount && data.amount.amount));
+  try {
+    if (!isFinite(netAmount) || netAmount <= 0) throw new Error("no usable net amount on the collection");
+    var quote = await createQuote(env, "sell", netAmount.toFixed(6), order.coin.toUpperCase(), order.fiat);
+    var sell = await createSell(env, quote.quote_id, order.id + "-sell");
+    if (sell.status !== "succeeded") throw new Error("Morapay sell created but not yet confirmed (status: " + sell.status + ")");
+
+    // Field names inside `details` are inferred, not confirmed — see morapay.js's createRecipient comment.
+    var recipientType, recipientDetails;
+    if (order.payoutMethod === "bank") {
+      recipientType = "bank";
+      recipientDetails = { account_number: order.payoutDetails.accountNumber, bank_code: order.payoutDetails.bankCode };
+    } else {
+      recipientType = "momo";
+      recipientDetails = { phone_number: order.payoutDetails.phoneNumber, network_provider: order.payoutDetails.carrier };
+    }
+    var recipient = await createRecipient(env, recipientType, order.fiat, recipientDetails, order.id + "-recipient");
+    var payout = await createPayout(env, order.payoutFiatAmount.toFixed(2), order.fiat, recipient.id, order.id, order.id + "-payout");
+    if (payout.status === "failed") throw new Error("Morapay payout failed (status: " + payout.status + ")");
+
+    order.status = "paid_out"; order.payoutTxid = payout.id;
+    await alert(env, "Paid out " + order.id, "Sold " + order.coinAmt + " " + order.coin.toUpperCase() + " and paid " + order.fiat + " " + order.payoutFiatAmount + " via " + order.payoutMethod + ". No action needed.", "default");
+  } catch (e) {
+    order.status = "awaiting_manual_payout";
+    await alert(env, "Sell/payout failed for " + order.id, "Deposit confirmed (collection " + data.id + ", it's safely in your Morapay balance) but selling or paying out failed: " + e.message + ". Pay " + order.fiat + " " + order.payoutFiatAmount + " to " + JSON.stringify(order.payoutDetails) + " (" + order.payoutMethod + ") by hand.", "urgent");
+  }
+  await env.ORDERS.put(sellKey(order.id), JSON.stringify(order), { expirationTtl: 60 * 60 * 24 });
+  return new Response("ok", { status: 200 });
+}
+
 /* Attempts the hybrid-margin buy: Uptrade's own Morapay balance funds a buy for costFiatAmount
    (less than what the customer paid), sending the coin to the customer's wallet. Omits
    payment_method/phone_number on purpose — see morapay.js's createBuy comment for why, and why
@@ -120,6 +238,12 @@ async function handleMorapayWebhook(req, env) {
   }
   var event;
   try { event = JSON.parse(rawBody); } catch (e) { return new Response("bad json", { status: 400 }); }
+  // Crypto-collection events (the sell side's deposit confirmation) are a different resource
+  // entirely from a Checkout/transaction completing — route on the documented `type` field
+  // (confirmed from docs.morapay.io/developer-tools/webhooks.md) rather than guessing from shape.
+  if (event && typeof event.type === "string" && event.type.indexOf("crypto_collection.") === 0) {
+    return handleCryptoCollectionEvent(event.data, env);
+  }
   var data = event && event.data || {};
   var reference = data.merchantReference || data.reference;
   // Only act on a terminal, successful checkout state. The exact event `type` string for a
@@ -293,6 +417,42 @@ async function handleWithdraw(accountKey, req, env) {
   }
 }
 
+/* Telegram support bot — see telegram.js's header comment for the full design and setup steps.
+   Answers a fixed, small set of things instantly (a welcome, help text, an order's live status);
+   anything else gets an honest "a person will reply" plus an alert so you actually do. */
+async function handleTelegramWebhook(req, env) {
+  if (!verifyTelegramSecret(req, env)) return new Response("invalid secret", { status: 401 });
+  var update;
+  try { update = await req.json(); } catch (e) { return new Response("bad json", { status: 400 }); }
+  var message = update && update.message;
+  var chatId = message && message.chat && message.chat.id;
+  var text = (message && message.text) || "";
+  if (!chatId) return new Response("ok", { status: 200 });   // non-message update (edited message, a reaction, etc.) — nothing to reply to
+
+  try {
+    if (/^\/start\b/.test(text)) {
+      await sendTelegramMessage(env, chatId, WELCOME_TEXT);
+    } else if (/^\/help\b/.test(text)) {
+      await sendTelegramMessage(env, chatId, HELP_TEXT);
+    } else {
+      var ref = findOrderReference(text);
+      if (ref && ref.kind === "order") {
+        var raw = await env.ORDERS.get(ref.id);
+        await sendTelegramMessage(env, chatId, describeOrderStatus(raw ? JSON.parse(raw) : null));
+      } else if (ref && ref.kind === "sell") {
+        var rawSell = await env.ORDERS.get(sellKey(ref.id));
+        await sendTelegramMessage(env, chatId, describeSellOrderStatus(rawSell ? JSON.parse(rawSell) : null));
+      } else {
+        await sendTelegramMessage(env, chatId, fallbackText());
+        await alert(env, "Telegram message needs a reply", "Chat " + chatId + (message.from && message.from.username ? " (@" + message.from.username + ")" : "") + ": " + text, "high");
+      }
+    }
+  } catch (e) {
+    await alert(env, "Telegram bot error", "Couldn't reply to chat " + chatId + ": " + e.message, "high");
+  }
+  return new Response("ok", { status: 200 });
+}
+
 export default {
   async fetch(req, env, ctx) {
     if (req.method === "OPTIONS") return new Response(null, { headers: cors(env) });
@@ -301,7 +461,11 @@ export default {
     if (req.method === "POST" && url.pathname === "/order") return handleCreateOrder(req, env);
     var m = url.pathname.match(/^\/order\/([A-Za-z0-9-]+)$/);
     if (req.method === "GET" && m) return handleGetOrder(m[1], env);
+    if (req.method === "POST" && url.pathname === "/sell-order") return handleCreateSellOrder(req, env);
+    var sm = url.pathname.match(/^\/sell-order\/([A-Za-z0-9-]+)$/);
+    if (req.method === "GET" && sm) return handleGetSellOrder(sm[1], env);
     if (req.method === "POST" && url.pathname === "/webhook/morapay") return handleMorapayWebhook(req, env);
+    if (req.method === "POST" && url.pathname === "/webhook/telegram") return handleTelegramWebhook(req, env);
     if (req.method === "POST" && url.pathname === "/kyc/start") return handleKycStart(req, env);
     var kycM = url.pathname.match(/^\/kyc\/([A-Za-z0-9_]+)$/);
     if (req.method === "GET" && kycM) return handleKycStatus(kycM[1], env);

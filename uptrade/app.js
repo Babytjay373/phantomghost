@@ -7,14 +7,18 @@
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
 
+  // net: a short coin/network name safe to drop into a sentence ("a valid ___ address", "the ___
+  // network"). netNote: a longer caveat shown only in the coin picker's own label — USDT's real
+  // settlement network isn't confirmed until after payment (see worker/README.md), so the picker
+  // says that; it must never be reused inside a grammar-sensitive sentence like net is.
   var COINS = [
-    { k: "usdt", sym: "USDT", name: "Tether", net: "your wallet’s address (network confirmed after payment)", re: /^(0x[a-fA-F0-9]{40}|[1-9A-HJ-NP-Za-km-z]{32,44})$/ },
-    { k: "btc", sym: "BTC", name: "Bitcoin", net: "Bitcoin", re: /^(bc1[a-z0-9]{25,60}|[13][a-km-zA-HJ-NP-Z1-9]{25,34})$/ }
+    { k: "usdt", sym: "USDT", name: "Tether", net: "USDT", netNote: "network confirmed after payment", re: /^(0x[a-fA-F0-9]{40}|[1-9A-HJ-NP-Za-km-z]{32,44})$/ },
+    { k: "btc", sym: "BTC", name: "Bitcoin", net: "Bitcoin", netNote: "Bitcoin", re: /^(bc1[a-z0-9]{25,60}|[13][a-km-zA-HJ-NP-Z1-9]{25,34})$/ }
   ];
   var rates = null, fetchedAt = 0;
 
   var coinSel = $("#coin");
-  COINS.forEach(function (c, i) { var o = document.createElement("option"); o.value = i; o.textContent = c.name + " (" + c.sym + ") — " + c.net; coinSel.appendChild(o); });
+  COINS.forEach(function (c, i) { var o = document.createElement("option"); o.value = i; o.textContent = c.name + " (" + c.sym + ") — " + c.netNote; coinSel.appendChild(o); });
   $("#y").textContent = new Date().getFullYear();
   $("#amt").min = MIN; $("#amt").max = MAX; $("#amt").placeholder = String(MIN);
   $("#amt-range").textContent = "Between $" + MIN + " and $" + MAX + ".";

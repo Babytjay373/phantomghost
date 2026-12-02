@@ -64,6 +64,48 @@ export function createBuy(env, quoteId, destinationWallet, idempotencyKey) {
 
 export function getBuy(env, id) { return call(env, "GET", "/v2/buys/" + encodeURIComponent(id)); }
 
+/* ── sell side: a customer deposits crypto, Uptrade sells it and pays the customer out.
+   See worker/README.md's "Sell crypto for cash" section for the full design and the open
+   questions this leans on (same shape as createBuy's above: omitting a destination on createSell
+   is UNCONFIRMED to settle to Uptrade's own balance rather than failing or going nowhere — test
+   against TEST keys, and if it fails, the webhook handler falls back to a manual alert rather
+   than guessing). ── */
+
+/* A one-time deposit address for the customer to send their coin to. network is one of the
+   collection networks Morapay documents: BASE, ETHEREUM, BNB, POLYGON, ARBITRUM, OPTIMISM,
+   AVALANCHE — WHICH of these actually carries USDT is unconfirmed (their docs say collections
+   accept "USDC or USDT" but the network enum doesn't call out which chain(s) support USDT
+   specifically). env.MORAPAY_SELL_NETWORK lets this be set without a code change once known;
+   defaults to ETHEREUM as the most conservative guess (USDT's original, most liquid chain). */
+export function createCryptoCollection(env, amount, currency, reference, expiresInSeconds) {
+  var body = { amount: { amount: amount, currency: currency }, network: env.MORAPAY_SELL_NETWORK || "ETHEREUM", reference: reference, expires_in_seconds: expiresInSeconds || 3600 };
+  return call(env, "POST", "/v2/crypto-collections", body);
+}
+export function getCryptoCollection(env, id) { return call(env, "GET", "/v2/crypto-collections/" + encodeURIComponent(id)); }
+
+/* Executes a sell at the quoted rate with NO destination fields — see the file header: this is
+   meant to settle the proceeds into Uptrade's own Morapay balance, same unconfirmed mechanic as
+   createBuy() above. */
+export function createSell(env, quoteId, idempotencyKey) {
+  return call(env, "POST", "/v2/sells", { quote_id: quoteId }, { "Idempotency-Key": idempotencyKey });
+}
+
+/* Saves the CUSTOMER's own payout destination (bank or mobile money) as a one-off recipient, so
+   Uptrade can pay them the margin-adjusted amount via createPayout() below. The exact field names
+   inside `details` are inferred from the plain fields /v2/sells itself accepts (account_number +
+   bank_code for bank; phone_number + network_provider for mobile money) — /v2/recipients'
+   `details` object is undocumented beyond "an object," so this is a best-effort guess, not a
+   confirmed shape. Confirm against a real TEST response before relying on it. */
+export function createRecipient(env, type, currency, details, idempotencyKey) {
+  return call(env, "POST", "/v2/recipients", { type: type, currency: currency, details: details }, { "Idempotency-Key": idempotencyKey });
+}
+
+/* Pays out from Uptrade's OWN settled balance to a saved recipient — this is the step that
+   actually sends the customer their (margin-adjusted) cash. */
+export function createPayout(env, amount, currency, recipientId, reference, idempotencyKey) {
+  return call(env, "POST", "/v2/payouts", { payout: { amount: amount, currency: currency }, recipient_id: recipientId, reference: reference }, { "Idempotency-Key": idempotencyKey });
+}
+
 /* ── checkout: this is what actually collects the customer's full, marked-up payment ── */
 export function createCheckout(env, amount, currency, reference, expiresInSeconds) {
   return call(env, "POST", "/v2/checkouts", { amount: { amount: amount, currency: currency }, reference: reference, expires_in_seconds: expiresInSeconds || 900 });

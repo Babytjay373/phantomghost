@@ -12,11 +12,12 @@ MARGIN_PCT = "0.5"      # your margin, in percent — this is the gap between wh
 MIN_ORDER = "10"        # ignore Bybit adverts whose max order is below this (in fiat)
 TOP_N = "5"             # median of the best N adverts
 MIN_USD = "3"           # smallest order you accept
-MAX_USD = "500"         # largest order you accept
+MAX_USD = "1000"        # largest order you accept
 AUTO_CAP_USD = "30"     # orders at or below this, in USDT or BTC, auto-send with no human involved — start low, raise once proven
 ALLOWED_ORIGIN = "https://phantomghost.online"
 ALERT_URL = "https://ntfy.sh/REPLACE-WITH-YOUR-OWN-SECRET-TOPIC-NAME"   # pick a long, hard-to-guess topic name
 # MORAPAY_BASE = "https://api.morapay.io"   # uncomment only if Morapay ever gives you a different base URL
+# MORAPAY_SELL_NETWORK = "ETHEREUM"   # which chain a sell order's crypto-collection deposit address is created on; see worker/README.md's "Sell crypto for cash" section — unconfirmed which chain actually carries USDT, this is a best guess, change once you know
 
 # Manual rate mode (optional): set these, with no BYBIT_KEY, to price off fixed numbers you set
 # yourself instead of calling Bybit — useful for testing the order/payment/payout flow before
@@ -31,3 +32,5 @@ ALERT_URL = "https://ntfy.sh/REPLACE-WITH-YOUR-OWN-SECRET-TOPIC-NAME"   # pick a
 #   wrangler secret put MORAPAY_PUBLIC_KEY      (pk_test_... while testing, pk_live_... to go live)
 #   wrangler secret put MORAPAY_SECRET_KEY      (sk_test_... / sk_live_... — never in the website or in chat)
 #   wrangler secret put MORAPAY_WEBHOOK_SECRET  (from the endpoint you create at business.morapay.io -> Developers -> Webhooks)
+#   wrangler secret put TELEGRAM_BOT_TOKEN       (from @BotFather — see worker/README.md's "Telegram support bot" section)
+#   wrangler secret put TELEGRAM_WEBHOOK_SECRET  (any long random string you pick yourself, then register it with Telegram's setWebhook)
