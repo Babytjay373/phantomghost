@@ -92,6 +92,74 @@ URL you'd log or share.
 - ❓ **KYC country/fiat_code.** `startKycSession` hardcodes `country: "GH"` and defaults
   `fiat_code` to `env.FIAT` — fine while Uptrade only serves Ghana; revisit if that changes.
 
+## Planned (not built): sell crypto for cash, paid out to a bank or mobile money
+
+Uptrade's pitch is buy *or* sell, cash↔any coin, paid out wherever the customer wants. Only the
+buy side exists today. This section plans the sell side against Morapay's **real, confirmed**
+API (found by reading their docs directly — `docs.morapay.io`, not guessed), so it's buildable
+without re-deriving the design later. Nothing here is built yet.
+
+**The Morapay pieces, confirmed from their docs:**
+- `POST /v2/crypto-collections` — creates a one-time deposit address for the customer to send
+  USDC or USDT to (`amount`, `network`, `reference`, optional `expires_in_seconds`). Statuses:
+  `pending` → `paid` (or `underpaid`/`expired`/`held`). By default the net amount lands in
+  Uptrade's own Morapay balance; `payout_recipient_id` can redirect it to a wallet instead.
+  Webhooks: `crypto_collection.completed`, `.forwarded`, `.expired`.
+- `POST /v2/quotes` (same endpoint as the buy side, opposite `direction`) → a firm `quote_id`,
+  valid 5 minutes, usable once — for the *sell* leg, converting Uptrade's collected crypto to fiat.
+- `POST /v2/sells { quote_id, account_number+bank_code | phone_number+network_provider }` —
+  executes the sell. All three destination fields are **optional** (only `quote_id` is required),
+  which mirrors the exact same unconfirmed mechanic the buy side's `createBuy()` already leans on
+  (see the hybrid-margin section above) — does an empty destination settle to Uptrade's own
+  balance? Same open question, same answer needed for both sides.
+- `POST /v2/recipients { type, currency, details }` → a saved payout recipient (bank or mobile
+  money), returns a `recipient_id`.
+- `POST /v2/payouts { payout, recipient_id }` → pays out from Uptrade's **own** settled balance to
+  a saved recipient. This is the piece that makes margin work on the sell side (below).
+- Webhooks for the ramp order itself: `ramp.payment_received` (crypto deposit confirmed),
+  `ramp.completed` (fiat paid out), `ramp.failed`/`.cancelled`/`.expired`.
+- **LIVE buys and sells need at least one business owner with completed personal KYC** (confirmed
+  from the docs — KYB is optional and only raises limits). **TEST keys can create quotes but a
+  TEST buy or sell itself is rejected with `403 auth.forbidden, issue: live_only`** — there is no
+  way to test the full sell flow end-to-end without a LIVE key and a real small transaction.
+
+**The design, mirroring the buy side's hybrid margin exactly, just reversed:**
+1. Customer asks to sell $X of coin C, gives their own bank/mobile-money details.
+2. Uptrade locks a **customer-facing** sell quote off its own (Bybit-derived, margin-adjusted)
+   rate — this fixes how much fiat the customer will actually receive, same role `fiatAmount`
+   plays on the buy side, just smaller here since Uptrade is paying less than market for the coin.
+3. Uptrade creates a `crypto-collection` for the coin/amount and hands the customer the deposit
+   address. Customer sends the coin.
+4. `crypto_collection.completed` webhook fires → the crypto is now in Uptrade's own Morapay
+   balance.
+5. Uptrade gets its **own** quote (Morapay's real, unmarked rate) and calls `POST /v2/sells` with
+   *no destination fields* (same unconfirmed-but-intended pattern as `createBuy()`) so the
+   proceeds settle to Uptrade's own balance at the **real** rate — more fiat than what Uptrade
+   owes the customer.
+6. Uptrade pays the **customer** the smaller, margin-adjusted amount via `POST /v2/payouts` to a
+   `POST /v2/recipients` built from the customer's own bank/momo details. The gap between step 5's
+   real proceeds and step 6's payout is Uptrade's margin — same shape as the buy side, same place
+   it lives (inside Uptrade's own balance, never a step the customer sees twice).
+
+**What's unconfirmed or missing, before building this for real:**
+- ❓ **Whether `POST /v2/sells` with no destination fields settles to Uptrade's own balance.**
+  Same question as the buy side's `payment_method` omission — one answer from Morapay's team
+  would confirm both at once.
+- ❓ **Whether BTC (or USDT) can actually be sold for fiat at all.** The sell limits table in their
+  docs only lists `USDC → GHS/NGN` — no BTC, and USDT isn't mentioned on the sell side even though
+  it's accepted on the *collection* (deposit) side. If BTC/USDT sells to fiat aren't supported
+  directly, a BTC-or-USDT-in order would need an extra swap-to-USDC step first (Morapay's OpenAPI
+  description mentions a `swaps` operation that hasn't been looked into yet) before it can be sold.
+  **Ask Morapay's team directly** — this is the one open question big enough to block the whole
+  sell side if the answer is "USDC only."
+- ❓ Sell rails are `momo` (GHS) or `bank` (GHS or NGN) per their docs — no coverage outside
+  Ghana/Nigeria confirmed yet, same footprint as buys.
+
+**What this would take to build**, once the open questions above are answered: a `sell.js` (quote
+lock + validation, mirroring `orders.js`), new routes (`POST /sell-order`, a webhook branch for
+`crypto_collection.completed` that triggers the payout step, `GET /sell-order/:id`), and a sell
+page mirroring the buy page's UX. Not started.
+
 ## Deploy
 
 1. Create a free Cloudflare account, then `npm i -g wrangler` and `wrangler login`.
