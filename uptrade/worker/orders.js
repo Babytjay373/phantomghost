@@ -45,10 +45,13 @@ export function validateOrder(body, opts) {
   if (!coins[coin]) return { ok: false, error: "Unknown coin." };
   var usd = parseFloat(body.usd);
   if (!isFinite(usd) || usd < minUsd || usd > maxUsd) return { ok: false, error: "Amount must be between $" + minUsd + " and $" + maxUsd + "." };
-  // Optional: convert the bought coin into the other one before it's sent (see index.js's
-  // attemptAutoSend). Converting is gated on KYC, same reasoning as any custodial-adjacent step —
-  // Uptrade briefly holds the customer's money as it sources the other coin, same as the hybrid
-  // margin design, just for one order instead of a standing balance.
+  // Destination: send to an external wallet (the original flow), or keep in a custodial Uptrade
+  // balance instead — no wallet needed for that. Either way, converting to the other coin is an
+  // optional extra: instant when kept (pure bookkeeping, priced margin-free off the reference
+  // rate — see index.js's webhook handler), or sourced via a real Morapay buy at send time when
+  // sent. Both keeping and converting are gated on KYC, since Uptrade briefly holds (or keeps
+  // holding) the customer's money while sourcing or crediting the other coin.
+  var keep = !!body.keep;
   var convertTo = String(body.convertTo || "").trim().toLowerCase() || null;
   if (convertTo) {
     if (convertTo === coin) return { ok: false, error: "Pick a different coin to convert to." };
@@ -56,14 +59,14 @@ export function validateOrder(body, opts) {
   }
   var sendCoin = convertTo || coin;
   var wallet = String(body.wallet || "").trim();
-  if (!coins[sendCoin].test(wallet)) return { ok: false, error: "That doesn't look like a valid " + sendCoin.toUpperCase() + " address." };
-  var accountKey = convertTo ? String(body.accountKey || "").trim() : null;
+  if (!keep && !coins[sendCoin].test(wallet)) return { ok: false, error: "That doesn't look like a valid " + sendCoin.toUpperCase() + " address." };
+  var accountKey = (keep || convertTo) ? String(body.accountKey || "").trim() : null;
   // index.js checks accountKey is real and KYC-approved before this order is accepted (that needs
   // KV, so it can't happen in this pure validator) — this just rejects the obviously-missing case.
-  if (convertTo && !accountKey) return { ok: false, error: "Complete KYC first to get an account key for converting coins." };
+  if ((keep || convertTo) && !accountKey) return { ok: false, error: "Complete KYC first to get an account key for keeping or converting coins." };
   var contact = String(body.contact || "").trim();
   if (!contact) return { ok: false, error: "Add a way to reach you (email or WhatsApp)." };
-  return { ok: true, coin: coin, usd: usd, wallet: wallet, contact: contact, convertTo: convertTo, accountKey: accountKey };
+  return { ok: true, coin: coin, usd: usd, wallet: wallet, contact: contact, keep: keep, convertTo: convertTo, accountKey: accountKey };
 }
 
 /* An order's lifecycle: pending_payment -> paid -> (sent | awaiting_manual_payout) | expired */
@@ -74,12 +77,14 @@ export function newOrder(input, rates, env) {
   return {
     id: makeReference(),
     coin: input.coin, usd: input.usd, wallet: input.wallet, contact: input.contact,
-    convertTo: input.convertTo || null, accountKey: input.accountKey || null,
+    keep: !!input.keep, convertTo: input.convertTo || null, accountKey: input.accountKey || null,
     fiat: quote.fiat, fiatAmount: quote.fiatAmount, coinBuyRate: quote.coinBuyRate, coinQty: quote.coinQty,
     costFiatAmount: quote.costFiatAmount,
-    // Auto-send eligibility is about the coin that actually ships, not the one priced — both are
-    // always in MORAPAY_COINS today, but this stays correct if that ever stops being true.
-    autoEligible: isAutoEligible(input.usd, parseFloat((env && env.AUTO_CAP_USD) || "30"), input.convertTo || input.coin),
+    // A kept order never auto-sends anywhere (it's credited to a balance instead — see index.js's
+    // webhook handler). Otherwise, eligibility is about the coin that actually ships, not the one
+    // priced — both are always in MORAPAY_COINS today, but this stays correct if that ever stops
+    // being true.
+    autoEligible: !input.keep && isAutoEligible(input.usd, parseFloat((env && env.AUTO_CAP_USD) || "30"), input.convertTo || input.coin),
     status: "pending_payment",
     createdAt: now,
     expiresAt: now + 15 * 60 * 1000   // 15 minutes to pay before the locked rate goes stale

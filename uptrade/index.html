@@ -66,6 +66,11 @@ select.f{appearance:none;background-image:linear-gradient(45deg,transparent 50%,
 .msg{margin-top:12px;font-size:13.5px;min-height:1em;color:var(--red)}
 .msg.info{color:var(--soft);border:1px solid var(--line2);border-radius:10px;padding:12px;background:var(--bg)}
 .alt{margin-top:10px;display:flex;gap:8px;flex-wrap:wrap}
+.dest-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}
+.dest-opt{display:flex;align-items:center;gap:8px;border:1px solid var(--line2);border-radius:10px;padding:11px 12px;font-size:13.5px;cursor:pointer;transition:.15s;margin:0}
+.dest-opt:has(input:checked){border-color:var(--g);background:rgba(61,240,165,.07)}
+.dest-opt input{width:auto;margin:0;accent-color:var(--g)}
+@media(max-width:420px){.dest-row{grid-template-columns:1fr}}
 .prices{margin-top:30px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:rgba(13,18,25,.6)}
 .prices .wrap{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
 .p{padding:16px;border-left:1px solid var(--line);text-align:center}.p:first-child{border-left:none}
@@ -116,12 +121,18 @@ footer p{max-width:80ch;margin-top:10px}
       <label class="l" for="coin">Coin</label>
       <select class="f" id="coin"></select>
 
+      <label class="l" style="margin-top:14px">Where should it go?</label>
+      <div class="dest-row">
+        <label class="dest-opt"><input type="radio" name="dest" value="send" id="dest-send" checked><span>Send to my wallet</span></label>
+        <label class="dest-opt"><input type="radio" name="dest" value="keep" id="dest-keep"><span>Keep in my Uptrade balance</span></label>
+      </div>
+
       <label class="l" for="convert-toggle" style="display:flex;align-items:center;gap:8px;cursor:pointer;margin-top:14px">
         <input type="checkbox" id="convert-toggle" style="width:auto;margin:0;accent-color:var(--g)">
-        <span>Convert to <span id="convert-target-label"></span> before sending</span>
+        <span>Convert to <span id="convert-target-label"></span> <span id="convert-when-label">before sending</span></span>
       </label>
-      <div id="convert-fields" hidden>
-        <p class="hint">Converting needs a quick one-time ID check. <a href="account.html" target="_blank" rel="noopener">Verify and get your account key</a>, then paste it here.</p>
+      <div id="account-key-fields" hidden>
+        <p class="hint" id="account-key-hint">Converting needs a quick one-time ID check. <a href="account.html" target="_blank" rel="noopener">Verify and get your account key</a>, then paste it here.</p>
         <input class="f" id="account-key" placeholder="ak_…" autocomplete="off" spellcheck="false">
         <p class="hint" id="account-key-h"></p>
       </div>
@@ -130,9 +141,11 @@ footer p{max-width:80ch;margin-top:10px}
       <input class="f num" id="amt" inputmode="decimal" autocomplete="off">
       <p class="hint" id="amt-h"></p>
       <div class="est" aria-live="polite"><small id="est-label">You receive (estimate)</small><b class="num" id="est-v">—</b><em id="est-n">Enter an amount</em></div>
-      <label class="l" for="wallet">Your wallet address</label>
-      <input class="f" id="wallet" placeholder="Paste your address" autocomplete="off" spellcheck="false">
-      <p class="hint" id="wallet-h">Double-check the address and network. Crypto sent to a wrong address can't be recovered.</p>
+      <div id="wallet-fields">
+        <label class="l" for="wallet">Your wallet address</label>
+        <input class="f" id="wallet" placeholder="Paste your address" autocomplete="off" spellcheck="false">
+        <p class="hint" id="wallet-h">Double-check the address and network. Crypto sent to a wrong address can't be recovered.</p>
+      </div>
       <label class="l" for="who">Your name</label>
       <input class="f" id="who" autocomplete="name">
       <label class="l" for="reach">Email or WhatsApp</label>

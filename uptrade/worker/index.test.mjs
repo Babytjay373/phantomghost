@@ -202,13 +202,49 @@ var bcWallet = "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq";
   assert.equal(convCheck3.status, "awaiting_manual_payout", "a failed convert auto-send falls back to manual");
   buyBehavior = "succeed";
 
-  // the standing-balance routes stay in the code for later use, even though no order flow feeds
-  // them now — confirm they still work standalone (KYC-approved, empty balance, since nothing
-  // ever credits one anymore)
-  var standingBal = await (await worker.fetch(req("GET", "/balance/" + accountKey), env, ctx)).json();
-  assert.equal(standingBal.usdt, 0); assert.equal(standingBal.btc, 0); assert.equal(standingBal.kycStatus, "approved");
-
   console.log("KYC + convert-before-send (under cap, over cap, failed auto-send) passed");
+}
+
+/* ── keep: buy straight into a custodial balance instead of a wallet, instant optional convert ── */
+{
+  // same accountKey from the block above, already KYC-approved
+  var keepRes = await worker.fetch(req("POST", "/order", JSON.stringify({ coin: "usdt", usd: "20", keep: true, accountKey: accountKey, contact: "a@b.com" })), env, ctx);
+  assert.equal(keepRes.status, 200, "a keep order is accepted once KYC is approved");
+  var keepOrder = await keepRes.json();
+  assert.equal(keepOrder.keep, true);
+  var keepBody = morapayWebhookBody(keepOrder.id, "COMPLETED");
+  var keepWh = await worker.fetch(req("POST", "/webhook/morapay", keepBody, { "morapay-signature": sign(keepBody) }), env, ctx);
+  assert.equal(keepWh.status, 200);
+  var keepCheck = await (await worker.fetch(req("GET", "/order/" + keepOrder.id), env, ctx)).json();
+  assert.equal(keepCheck.status, "kept", "a kept order's own status reflects the credit, not sent/awaiting_manual_payout");
+  assert.equal(keepCheck.deliveredCoin, "usdt", "no convertTo means the balance is credited in the bought coin");
+
+  var bal1 = await (await worker.fetch(req("GET", "/balance/" + accountKey), env, ctx)).json();
+  assert.ok(bal1.usdt > 0, "the bought USDT must land in the custodial balance");
+
+  // keep + convertTo: instant, margin-free credit of the OTHER coin — no Morapay buy involved at all
+  var keepConvRes = await worker.fetch(req("POST", "/order", JSON.stringify({ coin: "usdt", usd: "20", keep: true, convertTo: "btc", accountKey: accountKey, contact: "a@b.com" })), env, ctx);
+  assert.equal(keepConvRes.status, 200);
+  var keepConvOrder = await keepConvRes.json();
+  var keepConvBody = morapayWebhookBody(keepConvOrder.id, "COMPLETED");
+  await worker.fetch(req("POST", "/webhook/morapay", keepConvBody, { "morapay-signature": sign(keepConvBody) }), env, ctx);
+  var keepConvCheck = await (await worker.fetch(req("GET", "/order/" + keepConvOrder.id), env, ctx)).json();
+  assert.equal(keepConvCheck.status, "kept");
+  assert.equal(keepConvCheck.deliveredCoin, "btc", "converting on keep credits the coin converted TO, not the one bought");
+  assert.ok(keepConvCheck.deliveredQty > 0);
+
+  var bal2 = await (await worker.fetch(req("GET", "/balance/" + accountKey), env, ctx)).json();
+  assert.ok(bal2.btc > 0, "the converted amount must land as BTC in the balance");
+  assert.equal(bal2.usdt, bal1.usdt, "converting on keep must not touch the existing USDT balance");
+
+  // a keep order is refused without KYC approval, same gate as convert
+  kycStatus = "pending";
+  var unapprovedKey = (await (await worker.fetch(req("POST", "/kyc/start", JSON.stringify({ email: "b@c.com" })), env, ctx)).json()).accountKey;
+  var keepRefused = await worker.fetch(req("POST", "/order", JSON.stringify({ coin: "usdt", usd: "20", keep: true, accountKey: unapprovedKey, contact: "a@b.com" })), env, ctx);
+  assert.equal(keepRefused.status, 403, "keep orders must be gated on KYC approval too");
+  kycStatus = "approved";
+
+  console.log("keep (plain and with an instant convert) passed");
 }
 
 /* ── rejections: bad coin, LTC no longer orderable, unknown route ── */

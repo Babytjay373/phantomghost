@@ -69,10 +69,28 @@ assert.equal(orderConv.accountKey, "ak_test");
 assert.equal(orderConv.coin, "usdt", "the quote is still locked in the bought coin's own price");
 assert.equal(orderConv.autoEligible, true, "auto-eligibility is checked against the coin that actually ships (BTC), which is Morapay-eligible");
 
-// a plain order (no convertTo) needs no account key, same as before
+// a plain order (no convertTo, no keep) needs no account key, same as before
 var vPlain = validateOrder({ coin: "usdt", usd: "50", wallet: goodUsdtEvm, contact: "a@b.com" });
 assert.equal(vPlain.ok, true);
 assert.equal(vPlain.accountKey, null);
 assert.equal(newOrder(vPlain, rates, { AUTO_CAP_USD: "30" }).convertTo, null);
+
+// keep: no wallet needed, but an account key is required (minted via /kyc/start in index.js)
+assert.equal(validateOrder({ coin: "usdt", usd: "50", keep: true, contact: "a@b.com" }).ok, false, "keep without an account key is rejected");
+var vKeep = validateOrder({ coin: "usdt", usd: "50", keep: true, accountKey: "ak_test", contact: "a@b.com" });
+assert.equal(vKeep.ok, true, "keep with an account key needs no wallet");
+assert.equal(vKeep.wallet, "", "wallet is simply absent for a keep order");
+var orderKeep = newOrder(vKeep, rates, { AUTO_CAP_USD: "30" });
+assert.equal(orderKeep.keep, true);
+assert.equal(orderKeep.accountKey, "ak_test");
+assert.equal(orderKeep.autoEligible, false, "a kept order never auto-sends, even under the cap");
+
+// keep + convertTo together: still no wallet needed, still one account key covers both
+var vKeepConv = validateOrder({ coin: "usdt", usd: "20", keep: true, convertTo: "btc", accountKey: "ak_test", contact: "a@b.com" });
+assert.equal(vKeepConv.ok, true, "keep + convertTo needs no wallet either");
+var orderKeepConv = newOrder(vKeepConv, rates, { AUTO_CAP_USD: "30" });
+assert.equal(orderKeepConv.keep, true);
+assert.equal(orderKeepConv.convertTo, "btc");
+assert.equal(orderKeepConv.autoEligible, false, "kept orders never auto-send, convertTo or not");
 
 console.log("all orders tests passed");

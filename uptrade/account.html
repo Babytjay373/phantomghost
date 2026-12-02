@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Uptrade — Verify for conversion</title>
-<meta name="description" content="A one-time ID check so you can convert the coin you buy into USDT or Bitcoin before it's sent.">
+<title>Uptrade — My balance</title>
+<meta name="description" content="Verify once to keep coins you buy in your Uptrade balance, convert between USDT and Bitcoin, and withdraw to any wallet whenever you like.">
 <meta name="theme-color" content="#070A0F">
 <meta name="robots" content="noindex, follow">
 <link rel="canonical" href="https://phantomghost.online/uptrade/account.html">
@@ -56,6 +56,8 @@ h1{font-size:clamp(25px,5vw,29px);font-weight:600;letter-spacing:-.03em;text-wra
 label.l{display:block;font-size:12.5px;color:var(--dim);margin:14px 0 7px;font-weight:500;letter-spacing:.01em}
 .f{width:100%;background:var(--bg);border:1px solid var(--line2);border-radius:10px;color:var(--tx);font:inherit;font-size:15.5px;padding:13px 14px;outline:none;transition:border-color .2s,box-shadow .2s}
 .f:focus{border-color:var(--g);box-shadow:0 0 0 3px rgba(61,240,165,.16)}
+select.f{appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--dim) 50%),linear-gradient(135deg,var(--dim) 50%,transparent 50%);background-position:calc(100% - 20px) 55%,calc(100% - 14px) 55%;background-size:6px 6px;background-repeat:no-repeat;padding-right:38px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;font:inherit;font-weight:600;font-size:14.5px;border:none;border-radius:10px;padding:13px 18px;cursor:pointer;
   transition:transform .15s cubic-bezier(.2,.8,.2,1),box-shadow .15s ease,border-color .15s ease,opacity .15s ease;width:100%}
 .btn-g{background:linear-gradient(135deg,var(--g2),var(--g));color:#05110B;box-shadow:var(--shadow-sm)}
@@ -84,6 +86,25 @@ label.l{display:block;font-size:12.5px;color:var(--dim);margin:14px 0 7px;font-w
 .switch-key{margin-top:10px;font-size:12.5px;color:var(--dim);border-bottom:1px dashed var(--line2);cursor:pointer;display:inline-block}
 .switch-key:hover{color:var(--tx)}
 
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:4px}
+.tile{border:1px solid var(--line);background:var(--bg);border-radius:14px;padding:16px;box-shadow:var(--shadow-sm);transition:border-color .2s}
+.tile:hover{border-color:var(--line2)}
+.tile b{display:block;font-size:12px;font-weight:600;color:var(--dim);text-transform:uppercase;letter-spacing:.05em}
+.tile span{display:block;margin-top:6px;font-size:22px;font-weight:600;letter-spacing:-.02em}
+.shimmer{background:linear-gradient(90deg,var(--line) 25%,var(--line2) 37%,var(--line) 63%);background-size:400% 100%;animation:shimmer 1.4s ease infinite;border-radius:6px;height:22px;margin-top:6px}
+@keyframes shimmer{0%{background-position:100% 50%}100%{background-position:0 50%}}
+
+.swap-btn{flex:none;width:40px;height:40px;border-radius:50%;background:var(--bg);border:1px solid var(--line2);color:var(--tx);cursor:pointer;display:grid;place-items:center;transition:transform .25s cubic-bezier(.2,.8,.2,1),border-color .2s,color .2s,box-shadow .2s}
+.swap-btn:hover{border-color:var(--g);color:var(--g);transform:rotate(180deg)}
+.swap-btn:active{transform:rotate(180deg) scale(.88);box-shadow:var(--shadow-sm)}
+.swap-row{display:flex;align-items:center;gap:10px;margin-top:4px}
+.swap-row .pair{flex:1;display:flex;align-items:center;justify-content:center;gap:10px;font-size:14.5px;font-weight:600;background:var(--bg);border:1px solid var(--line2);border-radius:10px;padding:12px}
+.maxlink{font-size:12px;color:var(--g);cursor:pointer;float:right;margin-top:-20px}
+.maxlink:hover{text-decoration:underline}
+
+.success-box{margin-top:14px;border:1px solid rgba(61,240,165,.25);background:rgba(61,240,165,.08);border-radius:12px;padding:14px;font-size:13.5px}
+.success-box b{color:var(--g)}
+
 .back{display:inline-block;margin-top:28px;font-size:13.5px;color:var(--dim);border-bottom:1px solid var(--line2)}
 .back:hover{color:var(--tx);border-color:var(--tx)}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
@@ -92,8 +113,8 @@ label.l{display:block;font-size:12.5px;color:var(--dim);margin:14px 0 7px;font-w
 <body>
 <div class="wrap">
   <a class="logo" href="index.html"><i><svg viewBox="0 0 24 24"><path d="M5 15l7-7 7 7"/></svg></i>Uptrade</a>
-  <h1>Verify for conversion</h1>
-  <p class="lede">A one-time ID check from our payment partner, so you can convert what you buy into USDT or Bitcoin before it's sent — no document ever touches Uptrade's own servers.</p>
+  <h1>My balance</h1>
+  <p class="lede">Verify once to keep coins you buy in your Uptrade balance instead of sending them out, convert between USDT and Bitcoin, and withdraw to any wallet whenever you like.</p>
 
   <!-- Account key: present only once a key exists, so it can be copied back into the buy page -->
   <div class="card" id="key-card" hidden>
@@ -104,7 +125,7 @@ label.l{display:block;font-size:12.5px;color:var(--dim);margin:14px 0 7px;font-w
   </div>
   <div class="card" id="paste-card">
     <div class="card-h"><h2>Already verified?</h2></div>
-    <p class="card-sub">If you've done this before, enter your account key to check its status instead of starting over.</p>
+    <p class="card-sub">If you've done this before, enter your account key to pick up your balance instead of starting over.</p>
     <label class="l" for="paste-key">Account key</label>
     <input class="f" id="paste-key" placeholder="ak_…" autocomplete="off" spellcheck="false">
     <button class="btn btn-o" id="paste-go" style="margin-top:10px">Use this key</button>
@@ -114,7 +135,7 @@ label.l{display:block;font-size:12.5px;color:var(--dim);margin:14px 0 7px;font-w
   <!-- KYC -->
   <div class="card" id="kyc-card">
     <div class="card-h"><h2>Verification</h2><span class="badge" id="kyc-badge" hidden><i></i><span id="kyc-badge-t">—</span></span></div>
-    <p class="card-sub" id="kyc-sub">A one-time ID check from our payment partner keeps conversions safe. It takes a couple of minutes.</p>
+    <p class="card-sub" id="kyc-sub">A one-time ID check from our payment partner keeps balances safe. It takes a couple of minutes.</p>
     <div id="kyc-start">
       <label class="l" for="start-email">Email</label>
       <input class="f" id="start-email" type="email" placeholder="you@email.com" autocomplete="email">
@@ -124,6 +145,52 @@ label.l{display:block;font-size:12.5px;color:var(--dim);margin:14px 0 7px;font-w
     <button class="btn btn-o" id="kyc-refresh" style="margin-top:10px" hidden><span class="spin"></span><span class="lbl">I've finished — check status</span></button>
     <button class="btn btn-o" id="kyc-retry" style="margin-top:10px" hidden><span class="spin"></span><span class="lbl">Try verification again</span></button>
     <p class="msg" id="kyc-msg" role="alert"></p>
+  </div>
+
+  <!-- Balance -->
+  <div class="card" id="balance-card" hidden>
+    <div class="card-h"><h2>Your balance</h2><button class="btn btn-o btn-sm" id="bal-refresh" type="button">↻ Refresh</button></div>
+    <div class="tiles">
+      <div class="tile"><b>USDT</b><div id="bal-usdt" class="shimmer"></div></div>
+      <div class="tile"><b>Bitcoin</b><div id="bal-btc" class="shimmer"></div></div>
+    </div>
+    <p class="card-sub" style="margin-top:14px">Buying on the <a href="index.html" style="color:var(--g);border-bottom:1px dashed currentColor">buy page</a> and choosing "Keep in my Uptrade balance" is how coins land here.</p>
+  </div>
+
+  <!-- Convert -->
+  <div class="card" id="convert-card" hidden>
+    <div class="card-h"><h2>Convert</h2></div>
+    <p class="card-sub">Swap between coins already in your balance, instantly, at Uptrade's own unmarked rate — no extra margin, since you paid that once already.</p>
+    <div class="swap-row">
+      <div class="pair" id="conv-pair"><span id="conv-from">USDT</span><span>→</span><span id="conv-to">BTC</span></div>
+      <button class="swap-btn" id="conv-swap" type="button" aria-label="Swap direction" title="Swap direction">⇄</button>
+    </div>
+    <label class="l" for="conv-amt">Amount <span class="maxlink" id="conv-max">Use max</span></label>
+    <input class="f num" id="conv-amt" inputmode="decimal" autocomplete="off">
+    <button class="btn btn-g" id="conv-go" style="margin-top:14px"><span class="spin"></span><span class="lbl">Convert</span></button>
+    <p class="msg" id="conv-msg" role="alert"></p>
+  </div>
+
+  <!-- Withdraw -->
+  <div class="card" id="withdraw-card" hidden>
+    <div class="card-h"><h2>Withdraw</h2></div>
+    <p class="card-sub">Send a held coin out to any wallet. We'll ask Morapay to buy and send it the moment you confirm.</p>
+    <div class="row2">
+      <div>
+        <label class="l" for="wd-coin">Coin</label>
+        <select class="f" id="wd-coin"><option value="usdt">USDT</option><option value="btc">Bitcoin (BTC)</option></select>
+      </div>
+      <div>
+        <label class="l" for="wd-qty">Amount <span class="maxlink" id="wd-max">Use max</span></label>
+        <input class="f num" id="wd-qty" inputmode="decimal" autocomplete="off">
+      </div>
+    </div>
+    <label class="l" for="wd-wallet">Destination wallet</label>
+    <input class="f" id="wd-wallet" placeholder="Paste the wallet address" autocomplete="off" spellcheck="false">
+    <p class="hint" id="wd-hint">Double-check the address and network. Crypto sent to a wrong address can't be recovered.</p>
+    <button class="btn btn-g" id="wd-go" style="margin-top:14px"><span class="spin"></span><span class="lbl">Withdraw</span></button>
+    <p class="msg" id="wd-msg" role="alert"></p>
+    <div class="success-box" id="wd-success" hidden></div>
   </div>
 
   <a class="back" href="index.html">← Back to Uptrade</a>
