@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /* Regenerates bundle.js from the separate module files in this folder. Run this after editing
-   any of rates.js / orders.js / morapay.js / alert.js / index.js, then run bundle.test.mjs to
-   confirm the bundle still behaves identically before deploying it via the Cloudflare dashboard.
-   Usage: node build-bundle.js */
+   any of rates.js / orders.js / morapay.js / kyc.js / ledger.js / alert.js / index.js, then run
+   bundle.test.mjs to confirm the bundle still behaves identically before deploying it via the
+   Cloudflare dashboard. Usage: node build-bundle.js */
 "use strict";
 var fs = require("fs");
 
@@ -11,7 +11,7 @@ function stripModuleSyntax(src) {
   return lines.join("\n").replace(/^export (async function|function|var|const)\b/gm, "$1");
 }
 
-var files = ["rates.js", "orders.js", "morapay.js", "alert.js"];
+var files = ["rates.js", "orders.js", "morapay.js", "kyc.js", "ledger.js", "alert.js"];
 var parts = files.map(function (f) {
   return "/* ======== " + f + " ======== */\n" + stripModuleSyntax(fs.readFileSync(f, "utf8")).trim();
 });

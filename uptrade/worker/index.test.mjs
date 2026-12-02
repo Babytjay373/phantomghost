@@ -26,7 +26,7 @@ var env = {
 };
 var ctx = { waitUntil: function () {} };
 
-var checkouts = {}, buyBehavior = "succeed";   // tests flip this to exercise failure paths
+var checkouts = {}, buyBehavior = "succeed", kycStatus = "pending";   // tests flip these to exercise different paths
 globalThis.fetch = async function (url, opt) {
   var u = String(url);
   if (u.includes("/market/tickers")) return { ok: true, json: async () => ({ result: { list: [{ lastPrice: "97000" }] } }) };
@@ -49,6 +49,8 @@ globalThis.fetch = async function (url, opt) {
     if (buyBehavior === "pending") return { ok: true, json: async () => ({ data: { id: "buy_1", status: "pending", direction: "buy", reference: "r", provider: "p", pay: { amount: "1", currency: "GHS" }, receive: { amount: "1", currency: "USDT" } }, meta: { request_id: "req_3" } }) };
     return { ok: true, json: async () => ({ data: { id: "buy_ok_1", status: "succeeded", direction: "buy", reference: "r", provider: "p", pay: { amount: "1", currency: "GHS" }, receive: { amount: "1", currency: "USDT" } }, meta: { request_id: "req_3" } }) };
   }
+  if (u.endsWith("/v2/kyc")) return { ok: true, json: async () => ({ data: { status: kycStatus, redirect_url: "https://kyc.morapay.test/session/x" }, meta: { request_id: "req_kyc" } }) };
+  if (u.includes("/v2/kyc/")) return { ok: true, json: async () => ({ data: { status: kycStatus, redirect_url: null }, meta: { request_id: "req_kyc2" } }) };
   throw new Error("unexpected fetch to " + u);
 };
 
@@ -147,6 +149,102 @@ var usdtEvmWallet = "0x742d35Cc6634C0532925a3b844Bc9e7595f0bEb0";
   var after2 = await (await worker.fetch(req("GET", "/order/" + created.id), env, ctx)).json();
   assert.equal(after2.txid, after1.txid, "a redelivered webhook must not re-trigger a second send");
   console.log("redelivered webhook is idempotent");
+}
+
+/* ── KYC + convert-before-send: start KYC, get approved, buy one coin, convert & send as another ── */
+var bcWallet = "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq";
+{
+  kycStatus = "pending";
+  var startRes = await worker.fetch(req("POST", "/kyc/start", JSON.stringify({ email: "a@b.com" })), env, ctx);
+  assert.equal(startRes.status, 200);
+  var started = await startRes.json();
+  assert.ok(started.accountKey && started.redirectUrl, "starting KYC must mint an account key and hand back Morapay's hosted redirect");
+  assert.equal(started.status, "pending");
+  var accountKey = started.accountKey;
+
+  // A convert order is refused before KYC is approved, even with a real (pending) account key
+  var refused = await worker.fetch(req("POST", "/order", JSON.stringify({ coin: "usdt", usd: "20", convertTo: "btc", wallet: bcWallet, accountKey: accountKey, contact: "a@b.com" })), env, ctx);
+  assert.equal(refused.status, 403, "convert orders must be gated on KYC approval, not just having an account key");
+
+  kycStatus = "approved";
+  var statusRes = await worker.fetch(req("GET", "/kyc/" + accountKey), env, ctx);
+  var statusBody = await statusRes.json();
+  assert.equal(statusBody.status, "approved");
+
+  // under the cap: pays in USDT terms, auto-sends BTC to the BTC wallet given
+  var convRes = await worker.fetch(req("POST", "/order", JSON.stringify({ coin: "usdt", usd: "20", convertTo: "btc", wallet: bcWallet, accountKey: accountKey, contact: "a@b.com" })), env, ctx);
+  assert.equal(convRes.status, 200, "a convert order is accepted once KYC is approved");
+  var convOrder = await convRes.json();
+  assert.equal(convOrder.coin, "usdt"); assert.equal(convOrder.convertTo, "btc");
+  var convBody = morapayWebhookBody(convOrder.id, "COMPLETED");
+  var convWh = await worker.fetch(req("POST", "/webhook/morapay", convBody, { "morapay-signature": sign(convBody) }), env, ctx);
+  assert.equal(convWh.status, 200);
+  var convCheck = await (await worker.fetch(req("GET", "/order/" + convOrder.id), env, ctx)).json();
+  assert.equal(convCheck.status, "sent", "an under-cap convert order still auto-sends, just as the converted coin");
+  assert.equal(convCheck.deliveredCoin, "btc");
+  assert.ok(convCheck.deliveredQty, "the actually-delivered quantity from Morapay's own buy must be recorded");
+
+  // over the cap: falls back to manual payout, same as a non-converted order, with no coin ever lost or sent wrong
+  var convRes2 = await worker.fetch(req("POST", "/order", JSON.stringify({ coin: "usdt", usd: "100", convertTo: "btc", wallet: bcWallet, accountKey: accountKey, contact: "a@b.com" })), env, ctx);
+  var convOrder2 = await convRes2.json();
+  var convBody2 = morapayWebhookBody(convOrder2.id, "COMPLETED");
+  await worker.fetch(req("POST", "/webhook/morapay", convBody2, { "morapay-signature": sign(convBody2) }), env, ctx);
+  var convCheck2 = await (await worker.fetch(req("GET", "/order/" + convOrder2.id), env, ctx)).json();
+  assert.equal(convCheck2.status, "awaiting_manual_payout", "an over-cap convert order falls back to manual, exactly like a non-converted one");
+
+  // a failed auto-send on a convert order also falls back to manual, never silently sends the wrong coin
+  buyBehavior = "network_error";
+  var convRes3 = await worker.fetch(req("POST", "/order", JSON.stringify({ coin: "usdt", usd: "20", convertTo: "btc", wallet: bcWallet, accountKey: accountKey, contact: "a@b.com" })), env, ctx);
+  var convOrder3 = await convRes3.json();
+  var convBody3 = morapayWebhookBody(convOrder3.id, "COMPLETED");
+  await worker.fetch(req("POST", "/webhook/morapay", convBody3, { "morapay-signature": sign(convBody3) }), env, ctx);
+  var convCheck3 = await (await worker.fetch(req("GET", "/order/" + convOrder3.id), env, ctx)).json();
+  assert.equal(convCheck3.status, "awaiting_manual_payout", "a failed convert auto-send falls back to manual");
+  buyBehavior = "succeed";
+
+  console.log("KYC + convert-before-send (under cap, over cap, failed auto-send) passed");
+}
+
+/* ── keep: buy straight into a custodial balance instead of a wallet, instant optional convert ── */
+{
+  // same accountKey from the block above, already KYC-approved
+  var keepRes = await worker.fetch(req("POST", "/order", JSON.stringify({ coin: "usdt", usd: "20", keep: true, accountKey: accountKey, contact: "a@b.com" })), env, ctx);
+  assert.equal(keepRes.status, 200, "a keep order is accepted once KYC is approved");
+  var keepOrder = await keepRes.json();
+  assert.equal(keepOrder.keep, true);
+  var keepBody = morapayWebhookBody(keepOrder.id, "COMPLETED");
+  var keepWh = await worker.fetch(req("POST", "/webhook/morapay", keepBody, { "morapay-signature": sign(keepBody) }), env, ctx);
+  assert.equal(keepWh.status, 200);
+  var keepCheck = await (await worker.fetch(req("GET", "/order/" + keepOrder.id), env, ctx)).json();
+  assert.equal(keepCheck.status, "kept", "a kept order's own status reflects the credit, not sent/awaiting_manual_payout");
+  assert.equal(keepCheck.deliveredCoin, "usdt", "no convertTo means the balance is credited in the bought coin");
+
+  var bal1 = await (await worker.fetch(req("GET", "/balance/" + accountKey), env, ctx)).json();
+  assert.ok(bal1.usdt > 0, "the bought USDT must land in the custodial balance");
+
+  // keep + convertTo: instant, margin-free credit of the OTHER coin — no Morapay buy involved at all
+  var keepConvRes = await worker.fetch(req("POST", "/order", JSON.stringify({ coin: "usdt", usd: "20", keep: true, convertTo: "btc", accountKey: accountKey, contact: "a@b.com" })), env, ctx);
+  assert.equal(keepConvRes.status, 200);
+  var keepConvOrder = await keepConvRes.json();
+  var keepConvBody = morapayWebhookBody(keepConvOrder.id, "COMPLETED");
+  await worker.fetch(req("POST", "/webhook/morapay", keepConvBody, { "morapay-signature": sign(keepConvBody) }), env, ctx);
+  var keepConvCheck = await (await worker.fetch(req("GET", "/order/" + keepConvOrder.id), env, ctx)).json();
+  assert.equal(keepConvCheck.status, "kept");
+  assert.equal(keepConvCheck.deliveredCoin, "btc", "converting on keep credits the coin converted TO, not the one bought");
+  assert.ok(keepConvCheck.deliveredQty > 0);
+
+  var bal2 = await (await worker.fetch(req("GET", "/balance/" + accountKey), env, ctx)).json();
+  assert.ok(bal2.btc > 0, "the converted amount must land as BTC in the balance");
+  assert.equal(bal2.usdt, bal1.usdt, "converting on keep must not touch the existing USDT balance");
+
+  // a keep order is refused without KYC approval, same gate as convert
+  kycStatus = "pending";
+  var unapprovedKey = (await (await worker.fetch(req("POST", "/kyc/start", JSON.stringify({ email: "b@c.com" })), env, ctx)).json()).accountKey;
+  var keepRefused = await worker.fetch(req("POST", "/order", JSON.stringify({ coin: "usdt", usd: "20", keep: true, accountKey: unapprovedKey, contact: "a@b.com" })), env, ctx);
+  assert.equal(keepRefused.status, 403, "keep orders must be gated on KYC approval too");
+  kycStatus = "approved";
+
+  console.log("keep (plain and with an instant convert) passed");
 }
 
 /* ── rejections: bad coin, LTC no longer orderable, unknown route ── */

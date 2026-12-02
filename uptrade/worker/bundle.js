@@ -163,11 +163,28 @@ function validateOrder(body, opts) {
   if (!coins[coin]) return { ok: false, error: "Unknown coin." };
   var usd = parseFloat(body.usd);
   if (!isFinite(usd) || usd < minUsd || usd > maxUsd) return { ok: false, error: "Amount must be between $" + minUsd + " and $" + maxUsd + "." };
+  // Destination: send to an external wallet (the original flow), or keep in a custodial Uptrade
+  // balance instead — no wallet needed for that. Either way, converting to the other coin is an
+  // optional extra: instant when kept (pure bookkeeping, priced margin-free off the reference
+  // rate — see index.js's webhook handler), or sourced via a real Morapay buy at send time when
+  // sent. Both keeping and converting are gated on KYC, since Uptrade briefly holds (or keeps
+  // holding) the customer's money while sourcing or crediting the other coin.
+  var keep = !!body.keep;
+  var convertTo = String(body.convertTo || "").trim().toLowerCase() || null;
+  if (convertTo) {
+    if (convertTo === coin) return { ok: false, error: "Pick a different coin to convert to." };
+    if (!coins[convertTo]) return { ok: false, error: "Unknown coin to convert to." };
+  }
+  var sendCoin = convertTo || coin;
   var wallet = String(body.wallet || "").trim();
-  if (!coins[coin].test(wallet)) return { ok: false, error: "That doesn't look like a valid " + coin.toUpperCase() + " address." };
+  if (!keep && !coins[sendCoin].test(wallet)) return { ok: false, error: "That doesn't look like a valid " + sendCoin.toUpperCase() + " address." };
+  var accountKey = (keep || convertTo) ? String(body.accountKey || "").trim() : null;
+  // index.js checks accountKey is real and KYC-approved before this order is accepted (that needs
+  // KV, so it can't happen in this pure validator) — this just rejects the obviously-missing case.
+  if ((keep || convertTo) && !accountKey) return { ok: false, error: "Complete KYC first to get an account key for keeping or converting coins." };
   var contact = String(body.contact || "").trim();
   if (!contact) return { ok: false, error: "Add a way to reach you (email or WhatsApp)." };
-  return { ok: true, coin: coin, usd: usd, wallet: wallet, contact: contact };
+  return { ok: true, coin: coin, usd: usd, wallet: wallet, contact: contact, keep: keep, convertTo: convertTo, accountKey: accountKey };
 }
 
 /* An order's lifecycle: pending_payment -> paid -> (sent | awaiting_manual_payout) | expired */
@@ -178,9 +195,14 @@ function newOrder(input, rates, env) {
   return {
     id: makeReference(),
     coin: input.coin, usd: input.usd, wallet: input.wallet, contact: input.contact,
+    keep: !!input.keep, convertTo: input.convertTo || null, accountKey: input.accountKey || null,
     fiat: quote.fiat, fiatAmount: quote.fiatAmount, coinBuyRate: quote.coinBuyRate, coinQty: quote.coinQty,
     costFiatAmount: quote.costFiatAmount,
-    autoEligible: isAutoEligible(input.usd, parseFloat((env && env.AUTO_CAP_USD) || "30"), input.coin),
+    // A kept order never auto-sends anywhere (it's credited to a balance instead — see index.js's
+    // webhook handler). Otherwise, eligibility is about the coin that actually ships, not the one
+    // priced — both are always in MORAPAY_COINS today, but this stays correct if that ever stops
+    // being true.
+    autoEligible: !input.keep && isAutoEligible(input.usd, parseFloat((env && env.AUTO_CAP_USD) || "30"), input.convertTo || input.coin),
     status: "pending_payment",
     createdAt: now,
     expiresAt: now + 15 * 60 * 1000   // 15 minutes to pay before the locked rate goes stale
@@ -276,6 +298,125 @@ async function verifyMorapayWebhook(rawBody, signatureHeader, secret) {
   return diff === 0;
 }
 
+/* ======== kyc.js ======== */
+/* Uptrade — Morapay-hosted end-user KYC. Morapay collects and verifies the ID documents on their
+   own hosted flow; Uptrade never sees or stores a document, only a session id and a status.
+   Docs: docs.morapay.io/api-reference/compliance/start-an-end-user-kyc-session.md and
+   .../read-an-end-user-kyc-session.md
+
+   NOTE: the documented response for starting a session returns only { status, redirect_url } —
+   no session_id field. The read endpoint takes a session_id path param whose format matches the
+   Idempotency-Key pattern exactly, so this treats the Idempotency-Key WE generate at start time as
+   the session id for later lookup. This is inferred, not explicitly documented — confirm against a
+   real response once KYB is approved and flag it to Morapay support if a lookup ever 404s. */
+
+function makeKycSessionId() {
+  var chars = "abcdefghijklmnopqrstuvwxyz0123456789";
+  var out = "kyc_";
+  for (var i = 0; i < 20; i++) out += chars[Math.floor(Math.random() * chars.length)];
+  return out;
+}
+
+async function startKycSession(env, email) {
+  var sessionId = makeKycSessionId();
+  var data = await call(env, "POST", "/v2/kyc", { email: email, country: "GH", fiat_code: env.FIAT || "GHS" }, { "Idempotency-Key": sessionId });
+  return { sessionId: sessionId, status: data.status, redirectUrl: data.redirect_url };
+}
+
+async function readKycSession(env, sessionId) {
+  var data = await call(env, "GET", "/v2/kyc/" + encodeURIComponent(sessionId));
+  return { sessionId: sessionId, status: data.status, redirectUrl: data.redirect_url };
+}
+
+/* ======== ledger.js ======== */
+/* Uptrade — custodial balance ledger. Pure functions, no network/KV access, so money-safety logic
+   is fully unit-testable without mocking storage.
+
+   Design: when a customer chooses to "keep" a buy instead of sending it to their own wallet, no
+   coin is sent anywhere at order time — the coin they bought is simply credited to a balance under
+   their account key, inside the same ORDERS KV namespace (key "bal:<accountKey>"). Uptrade's own
+   Morapay fiat balance already holds what backs that credit (see worker/README.md's hybrid-margin
+   design) — nothing needs to move until the customer later converts or withdraws, which keeps this
+   feature from ever needing a premature, un-asked-for Morapay buy.
+
+   Conversion between held coins is priced off rates[coin].ref — the UNMARKED reference rate, not
+   .buy — because Uptrade's margin was already collected once, at purchase time; a held balance
+   converting between coins it already owns isn't a new sale and shouldn't be charged a second
+   margin. Withdrawal (actually sending a held coin to an external wallet) is a different step,
+   handled in index.js, which does perform a real Morapay buy — see that file.
+
+   Balance amounts are plain JS numbers rounded to a fixed precision per coin to avoid float drift
+   compounding across many small credits/debits/conversions. */
+
+var DECIMALS = { usdt: 6, btc: 8 };
+
+function roundCoin(coin, n) {
+  var d = DECIMALS[coin] || 8;
+  var f = Math.pow(10, d);
+  return Math.round(n * f) / f;
+}
+
+/* The account key doubles as the only credential this feature has (no login system) — long and
+   random enough that it isn't guessable, unlike the order reference (see README's disclosed
+   order-id-guessing caveat). Treat it like a bearer secret: whoever holds it can see and spend
+   the balance it names. */
+function makeAccountKey() {
+  var chars = "abcdefghijklmnopqrstuvwxyz0123456789";
+  var out = "ak_";
+  for (var i = 0; i < 40; i++) out += chars[Math.floor(Math.random() * chars.length)];
+  return out;
+}
+
+function emptyBalance() {
+  return { usdt: 0, btc: 0, kyc: { status: "none", sessionId: null } };
+}
+
+function parseBalance(raw) {
+  if (!raw) return emptyBalance();
+  var b;
+  try { b = JSON.parse(raw); } catch (e) { return emptyBalance(); }
+  var out = emptyBalance();
+  if (isFinite(b.usdt)) out.usdt = b.usdt;
+  if (isFinite(b.btc)) out.btc = b.btc;
+  if (b.kyc && typeof b.kyc === "object") out.kyc = { status: b.kyc.status || "none", sessionId: b.kyc.sessionId || null };
+  return out;
+}
+
+function creditBalance(balance, coin, qty) {
+  if (!DECIMALS[coin] || !isFinite(qty) || qty <= 0) return balance;
+  var out = JSON.parse(JSON.stringify(balance));
+  out[coin] = roundCoin(coin, out[coin] + qty);
+  return out;
+}
+
+/* Fails closed: returns { ok:false } rather than letting a balance go negative. Callers must check
+   .ok before treating a debit (convert, withdraw) as having happened. */
+function debitBalance(balance, coin, qty) {
+  if (!DECIMALS[coin] || !isFinite(qty) || qty <= 0) return { ok: false, error: "Bad amount." };
+  if (balance[coin] < qty) return { ok: false, error: "Insufficient balance." };
+  var out = JSON.parse(JSON.stringify(balance));
+  out[coin] = roundCoin(coin, out[coin] - qty);
+  return { ok: true, balance: out };
+}
+
+/* Converts fromQty of fromCoin into toCoin at Uptrade's unmarked reference rate (rates[x].ref, in
+   the same fiat for both coins, so it cancels out) — no margin, see the file header. Returns
+   { ok:false } on insufficient balance or missing/invalid rates, never a partial conversion. */
+function convertBalance(balance, fromCoin, toCoin, fromQty, rates) {
+  if (fromCoin === toCoin) return { ok: false, error: "Pick two different coins." };
+  if (!DECIMALS[fromCoin] || !DECIMALS[toCoin]) return { ok: false, error: "Unsupported coin." };
+  var fromRate = rates && rates[fromCoin] && rates[fromCoin].ref;
+  var toRate = rates && rates[toCoin] && rates[toCoin].ref;
+  if (!isFinite(fromRate) || !isFinite(toRate) || toRate <= 0) return { ok: false, error: "Rates unavailable right now." };
+  var debit = debitBalance(balance, fromCoin, fromQty);
+  if (!debit.ok) return debit;
+  var toQty = roundCoin(toCoin, (fromQty * fromRate) / toRate);
+  var credited = creditBalance(debit.balance, toCoin, toQty);
+  return { ok: true, balance: credited, toQty: toQty };
+}
+
+function isKycApproved(balance) { return !!(balance && balance.kyc && balance.kyc.status === "approved"); }
+
 /* ======== alert.js ======== */
 /* Uptrade — wakes you up. Posts a plain-text push notification via ntfy.sh (free, no signup: pick a
    topic name, install the ntfy app or subscribe at ntfy.sh/<topic> in a browser, and you're done).
@@ -315,6 +456,10 @@ async function alert(env, title, message, priority) {
      ALERT_URL (var or secret)                          — see alert.js
 */
 
+function balanceKey(accountKey) { return "bal:" + accountKey; }
+async function readBalance(env, accountKey) { return parseBalance(await env.ORDERS.get(balanceKey(accountKey))); }
+async function writeBalance(env, accountKey, balance) { await env.ORDERS.put(balanceKey(accountKey), JSON.stringify(balance)); }
+
 function cors(env) { return { "Access-Control-Allow-Origin": env.ALLOWED_ORIGIN || "*", "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type", "Vary": "Origin" }; }
 function json(data, status, headers) { return new Response(JSON.stringify(data), { status: status || 200, headers: Object.assign({ "Content-Type": "application/json" }, headers || {}) }); }
 
@@ -336,6 +481,10 @@ async function handleCreateOrder(req, env) {
   try { body = await req.json(); } catch (e) { return json({ error: "Bad request body." }, 400, cors(env)); }
   var v = validateOrder(body, { minUsd: parseFloat(env.MIN_USD || "3"), maxUsd: parseFloat(env.MAX_USD || "500") });
   if (!v.ok) return json({ error: v.error }, 400, cors(env));
+  if (v.keep || v.convertTo) {
+    var orderKycBalance = await readBalance(env, v.accountKey);
+    if (!isKycApproved(orderKycBalance)) return json({ error: "That account key hasn't completed KYC yet. Start at POST /kyc/start." }, 403, cors(env));
+  }
   var rates;
   try { rates = await getRates(env); } catch (e) { return json({ error: "Rates unavailable right now, try again shortly." }, 503, cors(env)); }
   var order = newOrder(v, rates, env);
@@ -353,7 +502,7 @@ async function handleCreateOrder(req, env) {
   await alert(env, "New order " + order.id, order.usd + " USD of " + order.coin.toUpperCase() + " -> pay " + order.fiat + " " + order.fiatAmount + ", ref " + order.id, "default");
   return json({
     id: order.id, payReference: order.id, payAmount: order.fiatAmount, payCurrency: order.fiat,
-    coin: order.coin, coinQty: order.coinQty, expiresAt: order.expiresAt, status: order.status,
+    coin: order.coin, coinQty: order.coinQty, keep: order.keep, convertTo: order.convertTo, expiresAt: order.expiresAt, status: order.status,
     morapaySessionId: order.morapaySessionId, morapaySessionSecret: order.morapaySessionSecret
   }, 200, cors(env));
 }
@@ -367,7 +516,8 @@ async function handleGetOrder(id, env) {
     await env.ORDERS.put(id, JSON.stringify(order), { expirationTtl: 60 * 60 * 24 });
   }
   return json({
-    id: order.id, status: order.status, coin: order.coin, coinQty: order.coinQty,
+    id: order.id, status: order.status, coin: order.coin, coinQty: order.coinQty, keep: order.keep, convertTo: order.convertTo,
+    deliveredQty: order.deliveredQty || null, deliveredCoin: order.deliveredCoin || null,
     payAmount: order.fiatAmount, payCurrency: order.fiat, txid: order.txid || null,
     morapaySessionId: order.morapaySessionId, morapaySessionSecret: order.morapaySessionSecret
   }, 200, cors(env));
@@ -376,9 +526,16 @@ async function handleGetOrder(id, env) {
 /* Attempts the hybrid-margin buy: Uptrade's own Morapay balance funds a buy for costFiatAmount
    (less than what the customer paid), sending the coin to the customer's wallet. Omits
    payment_method/phone_number on purpose — see morapay.js's createBuy comment for why, and why
-   any failure here falls back to a manual alert rather than guessing. */
+   any failure here falls back to a manual alert rather than guessing.
+
+   If order.convertTo is set, this buys THAT coin instead of order.coin, for the same
+   costFiatAmount — Morapay's own rate for the swap is what the customer actually gets, so no
+   extra conversion math is needed here. The quantity actually delivered comes back on the buy's
+   own `receive` field; handleMorapayWebhook stores that for display since order.coinQty was
+   priced in the original coin, not the delivered one. */
 async function attemptAutoSend(env, order) {
-  var quote = await createQuote(env, "buy", order.costFiatAmount.toFixed(2), order.fiat, order.coin.toUpperCase(), "mobile_money", "GH");
+  var sendCoin = order.convertTo || order.coin;
+  var quote = await createQuote(env, "buy", order.costFiatAmount.toFixed(2), order.fiat, sendCoin.toUpperCase(), "mobile_money", "GH");
   var buy = await createBuy(env, quote.quote_id, order.wallet, order.id + "-buy");
   if (buy.status !== "succeeded") throw new Error("Morapay buy created but not yet confirmed (status: " + buy.status + ")");
   return buy;
@@ -412,21 +569,157 @@ async function handleMorapayWebhook(req, env) {
 
   // A Morapay Checkout session is created for one fixed amount, so there's no partial-payment /
   // amount-mismatch case to guard here the way a generic payment reference would need.
-  if (order.autoEligible) {
+  var sendCoin = order.convertTo || order.coin;
+  if (order.keep) {
+    // Kept orders never trigger a Morapay buy — the coin (or its converted equivalent) is simply
+    // credited to the customer's custodial balance. Uptrade's own Morapay fiat balance already
+    // holds what backs this credit (the customer just paid it), so nothing needs to move, which
+    // is also why a kept conversion is instant: it's bookkeeping, not a new Morapay call.
+    var keepBalance = await readBalance(env, order.accountKey);
+    var creditCoin = order.coin, creditQty = order.coinQty;
+    if (order.convertTo) {
+      try {
+        var convRates = await getRates(env);
+        var fromRef = convRates && convRates[order.coin] && convRates[order.coin].ref;
+        var toRef = convRates && convRates[order.convertTo] && convRates[order.convertTo].ref;
+        if (!isFinite(fromRef) || !isFinite(toRef) || !toRef) throw new Error("rate unavailable");
+        creditCoin = order.convertTo; creditQty = (order.coinQty * fromRef) / toRef;
+      } catch (e) {
+        // Rates unavailable right now: credit the coin actually bought instead of guessing a
+        // converted amount — never silently credit the wrong figure. Flag it so you can convert
+        // it for the customer by hand if they expected the other coin.
+        await alert(env, "Kept without converting for " + order.id, "Rates were unavailable, so " + order.coinQty + " " + order.coin.toUpperCase() + " was credited as-is instead of converted to " + order.convertTo.toUpperCase() + ". Convert it for them by hand if needed.", "high");
+      }
+    }
+    await writeBalance(env, order.accountKey, creditBalance(keepBalance, creditCoin, creditQty));
+    order.status = "kept"; order.deliveredCoin = creditCoin; order.deliveredQty = creditQty;
+    await alert(env, "Kept " + creditCoin.toUpperCase() + " for " + order.id, "Paid, credited " + creditQty + " " + creditCoin.toUpperCase() + " to balance " + order.accountKey + ". No action needed.", "default");
+  } else if (order.autoEligible) {
     try {
       var buy = await attemptAutoSend(env, order);
       order.status = "sent"; order.txid = buy.id;
-      await alert(env, "Sent " + order.coin.toUpperCase() + " for " + order.id, "Paid, auto-sent to " + order.wallet + ". No action needed.", "default");
+      if (order.convertTo) { order.deliveredCoin = sendCoin; order.deliveredQty = buy.receive && buy.receive.amount; }
+      await alert(env, "Sent " + sendCoin.toUpperCase() + " for " + order.id, "Paid, auto-sent to " + order.wallet + ". No action needed.", "default");
     } catch (e) {
       order.status = "awaiting_manual_payout";
-      await alert(env, "Auto-send failed for " + order.id, "Paid but the automatic Morapay buy failed: " + e.message + ". Send " + order.coinQty + " " + order.coin.toUpperCase() + " to " + order.wallet + " by hand.", "urgent");
+      await alert(env, "Auto-send failed for " + order.id, "Paid but the automatic Morapay buy failed: " + e.message + ". " + manualSendInstruction(order, sendCoin, null) + " by hand.", "urgent");
     }
   } else {
     order.status = "awaiting_manual_payout";
-    await alert(env, "Payment confirmed for " + order.id, "Above the auto-send cap, or not an auto-eligible coin. Send " + order.coinQty + " " + order.coin.toUpperCase() + " to " + order.wallet + " when you're up.", "high");
+    var estimate = null;
+    if (order.convertTo) { try { estimate = await estimateConvertedQty(env, order, sendCoin); } catch (e) {} }
+    await alert(env, "Payment confirmed for " + order.id, "Above the auto-send cap, or not an auto-eligible coin. " + manualSendInstruction(order, sendCoin, estimate) + " when you're up.", "high");
   }
   await env.ORDERS.put(order.id, JSON.stringify(order), { expirationTtl: 60 * 60 * 24 });
   return new Response("ok", { status: 200 });
+}
+
+/* For a converted order's manual-payout alert: an approximate quantity in the coin that's
+   actually being sent, using Uptrade's own unmarked reference rates (same margin-free math as
+   ledger.js's convertBalance) — just an estimate for whoever sends it by hand, since the real
+   amount is whatever Morapay's own quote gives at send time. */
+async function estimateConvertedQty(env, order, sendCoin) {
+  var rates = await getRates(env);
+  var fromRef = rates && rates[order.coin] && rates[order.coin].ref, toRef = rates && rates[sendCoin] && rates[sendCoin].ref;
+  if (!isFinite(fromRef) || !isFinite(toRef) || !toRef) return null;
+  return (order.coinQty * fromRef) / toRef;
+}
+function manualSendInstruction(order, sendCoin, estimate) {
+  if (!order.convertTo) return "Send " + order.coinQty + " " + sendCoin.toUpperCase() + " to " + order.wallet;
+  var qtyText = estimate ? ("~" + estimate) : "the equivalent of " + order.coinQty + " " + order.coin.toUpperCase();
+  return "Convert and send " + qtyText + " " + sendCoin.toUpperCase() + " to " + order.wallet;
+}
+
+/* Starts a Morapay-hosted KYC session for a new or existing account key. Morapay collects and
+   checks the ID documents on its own hosted page — Uptrade only ever sees a session id and a
+   status, never a document. Mints a fresh accountKey when none is given, so this is also how a
+   customer gets one in the first place. */
+async function handleKycStart(req, env) {
+  var body;
+  try { body = await req.json(); } catch (e) { return json({ error: "Bad request body." }, 400, cors(env)); }
+  var email = String(body.email || "").trim();
+  if (!email) return json({ error: "Email is required to start KYC." }, 400, cors(env));
+  var accountKey = String(body.accountKey || "").trim() || makeAccountKey();
+  var balance = await readBalance(env, accountKey);
+  try {
+    var session = await startKycSession(env, email);
+    balance.kyc = { status: session.status || "pending", sessionId: session.sessionId };
+    await writeBalance(env, accountKey, balance);
+    return json({ accountKey: accountKey, status: balance.kyc.status, redirectUrl: session.redirectUrl }, 200, cors(env));
+  } catch (e) {
+    return json({ error: "Could not start KYC right now, try again shortly." }, 503, cors(env));
+  }
+}
+
+/* Polls Morapay for the latest status on an account key's KYC session and stores it. Call this
+   from the order-status / account page after the customer returns from Morapay's hosted flow. */
+async function handleKycStatus(accountKey, env) {
+  var balance = await readBalance(env, accountKey);
+  if (!balance.kyc.sessionId) return json({ error: "No KYC session for that account key." }, 404, cors(env));
+  try {
+    var session = await readKycSession(env, balance.kyc.sessionId);
+    balance.kyc.status = session.status;
+    await writeBalance(env, accountKey, balance);
+    return json({ accountKey: accountKey, status: session.status, redirectUrl: session.redirectUrl }, 200, cors(env));
+  } catch (e) {
+    return json({ error: "Could not check KYC status right now, try again shortly." }, 503, cors(env));
+  }
+}
+
+async function handleGetBalance(accountKey, env) {
+  var balance = await readBalance(env, accountKey);
+  return json({ accountKey: accountKey, usdt: balance.usdt, btc: balance.btc, kycStatus: balance.kyc.status }, 200, cors(env));
+}
+
+/* Internal, margin-free swap between coins already held — see ledger.js's convertBalance for why
+   it's priced off the unmarked reference rate instead of the customer-facing buy rate. */
+async function handleConvert(accountKey, req, env) {
+  var body;
+  try { body = await req.json(); } catch (e) { return json({ error: "Bad request body." }, 400, cors(env)); }
+  var fromCoin = String(body.fromCoin || "").toLowerCase(), toCoin = String(body.toCoin || "").toLowerCase();
+  var amount = parseFloat(body.amount);
+  if (!isFinite(amount) || amount <= 0) return json({ error: "Bad amount." }, 400, cors(env));
+  var balance = await readBalance(env, accountKey);
+  if (!isKycApproved(balance)) return json({ error: "KYC not approved for that account key." }, 403, cors(env));
+  var rates;
+  try { rates = await getRates(env); } catch (e) { return json({ error: "Rates unavailable right now, try again shortly." }, 503, cors(env)); }
+  var result = convertBalance(balance, fromCoin, toCoin, amount, rates);
+  if (!result.ok) return json({ error: result.error }, 400, cors(env));
+  await writeBalance(env, accountKey, result.balance);
+  return json({ accountKey: accountKey, usdt: result.balance.usdt, btc: result.balance.btc, converted: result.toQty }, 200, cors(env));
+}
+
+/* Withdraws a held coin to an external wallet. Debits the balance FIRST, then performs the real
+   Morapay buy (same hybrid-margin buy Morapay funds for an auto-send order, costed at the
+   unmarked reference rate since the margin on this coin was already collected when it was
+   bought) — if that buy fails, the debit is rolled back and nothing is lost. */
+async function handleWithdraw(accountKey, req, env) {
+  var body;
+  try { body = await req.json(); } catch (e) { return json({ error: "Bad request body." }, 400, cors(env)); }
+  var coin = String(body.coin || "").toLowerCase();
+  var qty = parseFloat(body.qty);
+  var wallet = String(body.wallet || "").trim();
+  if (!wallet) return json({ error: "Wallet address required." }, 400, cors(env));
+  var balance = await readBalance(env, accountKey);
+  if (!isKycApproved(balance)) return json({ error: "KYC not approved for that account key." }, 403, cors(env));
+  var debit = debitBalance(balance, coin, qty);
+  if (!debit.ok) return json({ error: debit.error }, 400, cors(env));
+  var rates;
+  try { rates = await getRates(env); } catch (e) { return json({ error: "Rates unavailable right now, try again shortly." }, 503, cors(env)); }
+  var refRate = rates && rates[coin] && rates[coin].ref;
+  if (!isFinite(refRate)) return json({ error: "Rates unavailable for that coin right now." }, 503, cors(env));
+  await writeBalance(env, accountKey, debit.balance);   // debit first, so a crash mid-buy can't double-spend
+  try {
+    var quote = await createQuote(env, "buy", (qty * refRate).toFixed(2), rates.fiat, coin.toUpperCase(), "mobile_money", "GH");
+    var buy = await createBuy(env, quote.quote_id, wallet, accountKey + "-" + Date.now() + "-withdraw");
+    if (buy.status !== "succeeded") throw new Error("Morapay buy created but not yet confirmed (status: " + buy.status + ")");
+    await alert(env, "Withdrawal sent", qty + " " + coin.toUpperCase() + " sent to " + wallet + " for account " + accountKey + ".", "default");
+    return json({ accountKey: accountKey, status: "sent", txid: buy.id }, 200, cors(env));
+  } catch (e) {
+    await writeBalance(env, accountKey, creditBalance(debit.balance, coin, qty));   // roll back the debit
+    await alert(env, "Withdrawal failed", "Withdrawal of " + qty + " " + coin.toUpperCase() + " for " + accountKey + " to " + wallet + " failed and was rolled back: " + e.message, "urgent");
+    return json({ error: "Withdrawal failed, your balance is unchanged. Try again shortly." }, 503, cors(env));
+  }
 }
 
 export default {
@@ -438,6 +731,15 @@ export default {
     var m = url.pathname.match(/^\/order\/([A-Za-z0-9-]+)$/);
     if (req.method === "GET" && m) return handleGetOrder(m[1], env);
     if (req.method === "POST" && url.pathname === "/webhook/morapay") return handleMorapayWebhook(req, env);
+    if (req.method === "POST" && url.pathname === "/kyc/start") return handleKycStart(req, env);
+    var kycM = url.pathname.match(/^\/kyc\/([A-Za-z0-9_]+)$/);
+    if (req.method === "GET" && kycM) return handleKycStatus(kycM[1], env);
+    var balM = url.pathname.match(/^\/balance\/([A-Za-z0-9_]+)$/);
+    if (req.method === "GET" && balM) return handleGetBalance(balM[1], env);
+    var convM = url.pathname.match(/^\/balance\/([A-Za-z0-9_]+)\/convert$/);
+    if (req.method === "POST" && convM) return handleConvert(convM[1], req, env);
+    var wdM = url.pathname.match(/^\/balance\/([A-Za-z0-9_]+)\/withdraw$/);
+    if (req.method === "POST" && wdM) return handleWithdraw(wdM[1], req, env);
     return json({ error: "Not found" }, 404, cors(env));
   }
 };

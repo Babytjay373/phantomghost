@@ -55,4 +55,42 @@ var v2 = validateOrder({ coin: "usdt", usd: "100", wallet: goodUsdtEvm, contact:
 var order2 = newOrder(v2, rates, { AUTO_CAP_USD: "30" });
 assert.equal(order2.autoEligible, false, "$100 is over the $30 cap");
 
+// convertTo: converts the bought coin into another before sending, gated on an account key
+// (minted/approved via /kyc/start + /kyc/:accountKey in index.js)
+assert.equal(validateOrder({ coin: "usdt", usd: "50", convertTo: "btc", wallet: goodBtc, contact: "a@b.com" }).ok, false, "convertTo without an account key is rejected");
+assert.equal(validateOrder({ coin: "usdt", usd: "50", convertTo: "usdt", wallet: goodUsdtEvm, accountKey: "ak_test", contact: "a@b.com" }).ok, false, "converting a coin into itself is rejected");
+assert.equal(validateOrder({ coin: "usdt", usd: "50", convertTo: "doge", wallet: goodBtc, accountKey: "ak_test", contact: "a@b.com" }).ok, false, "converting into an unknown coin is rejected");
+assert.equal(validateOrder({ coin: "usdt", usd: "50", convertTo: "btc", wallet: goodUsdtEvm, accountKey: "ak_test", contact: "a@b.com" }).ok, false, "the wallet must match the coin being converted TO, not the one bought");
+var vConv = validateOrder({ coin: "usdt", usd: "20", convertTo: "btc", wallet: goodBtc, accountKey: "ak_test", contact: "a@b.com" });
+assert.equal(vConv.ok, true, "a BTC wallet is correct when converting USDT -> BTC");
+var orderConv = newOrder(vConv, rates, { AUTO_CAP_USD: "30" });
+assert.equal(orderConv.convertTo, "btc");
+assert.equal(orderConv.accountKey, "ak_test");
+assert.equal(orderConv.coin, "usdt", "the quote is still locked in the bought coin's own price");
+assert.equal(orderConv.autoEligible, true, "auto-eligibility is checked against the coin that actually ships (BTC), which is Morapay-eligible");
+
+// a plain order (no convertTo, no keep) needs no account key, same as before
+var vPlain = validateOrder({ coin: "usdt", usd: "50", wallet: goodUsdtEvm, contact: "a@b.com" });
+assert.equal(vPlain.ok, true);
+assert.equal(vPlain.accountKey, null);
+assert.equal(newOrder(vPlain, rates, { AUTO_CAP_USD: "30" }).convertTo, null);
+
+// keep: no wallet needed, but an account key is required (minted via /kyc/start in index.js)
+assert.equal(validateOrder({ coin: "usdt", usd: "50", keep: true, contact: "a@b.com" }).ok, false, "keep without an account key is rejected");
+var vKeep = validateOrder({ coin: "usdt", usd: "50", keep: true, accountKey: "ak_test", contact: "a@b.com" });
+assert.equal(vKeep.ok, true, "keep with an account key needs no wallet");
+assert.equal(vKeep.wallet, "", "wallet is simply absent for a keep order");
+var orderKeep = newOrder(vKeep, rates, { AUTO_CAP_USD: "30" });
+assert.equal(orderKeep.keep, true);
+assert.equal(orderKeep.accountKey, "ak_test");
+assert.equal(orderKeep.autoEligible, false, "a kept order never auto-sends, even under the cap");
+
+// keep + convertTo together: still no wallet needed, still one account key covers both
+var vKeepConv = validateOrder({ coin: "usdt", usd: "20", keep: true, convertTo: "btc", accountKey: "ak_test", contact: "a@b.com" });
+assert.equal(vKeepConv.ok, true, "keep + convertTo needs no wallet either");
+var orderKeepConv = newOrder(vKeepConv, rates, { AUTO_CAP_USD: "30" });
+assert.equal(orderKeepConv.keep, true);
+assert.equal(orderKeepConv.convertTo, "btc");
+assert.equal(orderKeepConv.autoEligible, false, "kept orders never auto-send, convertTo or not");
+
 console.log("all orders tests passed");

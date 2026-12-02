@@ -27,7 +27,7 @@ export async function signRequest(publicKey, secretKey, method, pathWithQuery, r
   return { "Morapay-Key": publicKey, "Morapay-Timestamp": ts, "Morapay-Signature": "v1=" + sig };
 }
 
-async function call(env, method, pathWithQuery, body, extraHeaders) {
+export async function call(env, method, pathWithQuery, body, extraHeaders) {
   var rawBody = body ? JSON.stringify(body) : "";
   var headers = await signRequest(env.MORAPAY_PUBLIC_KEY, env.MORAPAY_SECRET_KEY, method, pathWithQuery, rawBody);
   headers["Content-Type"] = "application/json";
