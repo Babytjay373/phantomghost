@@ -11,7 +11,7 @@ function stripModuleSyntax(src) {
   return lines.join("\n").replace(/^export (async function|function|var|const)\b/gm, "$1");
 }
 
-var files = ["rates.js", "orders.js", "sell.js", "morapay.js", "kyc.js", "ledger.js", "alert.js"];
+var files = ["rates.js", "orders.js", "sell.js", "morapay.js", "kyc.js", "ledger.js", "telegram.js", "alert.js"];
 var parts = files.map(function (f) {
   return "/* ======== " + f + " ======== */\n" + stripModuleSyntax(fs.readFileSync(f, "utf8")).trim();
 });

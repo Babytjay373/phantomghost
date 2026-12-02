@@ -7,6 +7,7 @@ Jobs, in one Worker:
 4. **`POST /webhook/morapay`** — Morapay tells this the moment that Checkout completes. A **kept** order is credited straight to the custodial balance, instantly, with no Morapay call. A **sent** order, at or under `AUTO_CAP_USD` in USDT or BTC (whichever coin actually ships), fires a second, smaller Morapay buy — funded from Uptrade's own Morapay balance — to actually send the coin; above the cap, on any other coin, or if anything fails, it alerts you and waits for you to send it by hand.
 5. **`POST /kyc/start`**, **`GET /kyc/:accountKey`**, **`GET /balance/:accountKey`**, **`POST /balance/:accountKey/convert`**, **`POST /balance/:accountKey/withdraw`** — the custody feature's own routes, covered below. `account.html` is the front end for all five.
 6. **`POST /sell-order`** / **`GET /sell-order/:id`** — the sell side (`sell.html` is the front end): a customer deposits USDT to a one-time address, Morapay's `crypto_collection.*` webhook confirms it, and the Worker sells it and pays the customer out to their bank or mobile money (MTN, Telecel, AirtelTigo) — see "Sell crypto for cash" below for the full design and what's still unconfirmed.
+7. **`POST /webhook/telegram`** — a small support bot (see "Telegram support bot" below): instant replies to `/start`, `/help`, and an order reference (buy or sell), with anything else getting an honest "a person will reply" plus an alert to you.
 
 ## The hybrid-margin design, in full
 
@@ -184,6 +185,41 @@ deposit before trusting this with a customer's money:**
 - ❓ Sell rails are `momo` (GHS) or `bank` (GHS or NGN) per their docs — no coverage outside
   Ghana/Nigeria confirmed yet, same footprint as buys.
 
+## Telegram support bot
+
+A small bot (`telegram.js`) that replies instantly to a customer the moment they message, rather
+than leaving them waiting for a human. It is **not** a conversational AI — it only recognizes
+`/start`, `/help`, and a buy (`UPT-...`) or sell (`UPS-...`) order reference anywhere in the
+message; anything else gets an honest "a team member will reply here shortly" plus an **alert to
+you** (via `alert.js`, same ntfy channel as everything else) so you actually see it and can reply
+personally, in the same chat, from your own Telegram account.
+
+**Setup:**
+1. Message **@BotFather** on Telegram, `/newbot`, follow the prompts, get your bot's token.
+2. `wrangler secret put TELEGRAM_BOT_TOKEN` — paste the token.
+3. Pick any long random string yourself for `TELEGRAM_WEBHOOK_SECRET` (this is **not** something
+   Telegram gives you — you invent it, same idea as Morapay's webhook secret) and
+   `wrangler secret put TELEGRAM_WEBHOOK_SECRET`.
+4. Register the webhook **once**, from your own machine (never put your bot token in a request
+   you send through this chat):
+   ```
+   curl -X POST "https://api.telegram.org/bot<YOUR_BOT_TOKEN>/setWebhook" \
+     -d "url=https://<your-worker>.workers.dev/webhook/telegram" \
+     -d "secret_token=<the same TELEGRAM_WEBHOOK_SECRET you just set>"
+   ```
+   You should get back `{"ok":true,"result":true,...}`.
+5. Set `telegram` in `config.js` to your bot's **username** (just the name, no `@` or `t.me/`) —
+   this makes the persistent "Chat with us" link (`assets/support-links.js`, shown on every page
+   alongside WhatsApp) point at it. Leave it blank to hide the link.
+6. Message your own bot `/start` from Telegram to confirm it replies.
+
+**What it's confirmed against:** the `X-Telegram-Bot-Api-Secret-Token` header check is a real,
+documented Telegram feature (`secret_token` on `setWebhook` — see
+[their Bot API docs](https://core.telegram.org/bots/api#setwebhook)), not inferred the way some of
+Morapay's behavior has had to be in this project. Nothing else about this feature is unconfirmed —
+it's a thin, deliberately simple wrapper around `sendMessage` and the Worker's own existing order
+lookups.
+
 ## Deploy
 
 1. Create a free Cloudflare account, then `npm i -g wrangler` and `wrangler login`.
@@ -222,16 +258,19 @@ reporting a send that didn't actually happen.
 
 ## Tests
 
-`node rates.test.mjs`, `node orders.test.mjs`, `node sell.test.mjs`, `node morapay.test.mjs`,
-`node ledger.test.mjs`, `node kyc.test.mjs`, `node index.test.mjs` — the first six are pure logic
-with no network; `index.test.mjs` is a full integration test of the Worker's routes against a
-fake KV store and a mocked Morapay/Bybit network, covering the happy path, a forged webhook
-signature, over-the-cap orders, a failed auto-send, a `pending` (not yet `succeeded`) buy, webhook
-redelivery, a full KYC → convert flow for a **sent** order (under the cap, over the cap, and a
-failed auto-send), a full **keep** flow (plain, and with an instant convert, plus the KYC gate),
-and the full **sell** flow (bank and mobile-money payout, a successful sell, idempotent webhook
-redelivery, a failed sell, a failed payout, and an underpaid deposit — all falling back to manual
-review rather than guessing). Run all seven any time you change this folder.
+`node rates.test.mjs`, `node orders.test.mjs`, `node sell.test.mjs`, `node telegram.test.mjs`,
+`node morapay.test.mjs`, `node ledger.test.mjs`, `node kyc.test.mjs`, `node index.test.mjs` — the
+first seven are pure logic with no network; `index.test.mjs` is a full integration test of the
+Worker's routes against a fake KV store and a mocked Morapay/Bybit/Telegram network, covering the
+happy path, a forged webhook signature, over-the-cap orders, a failed auto-send, a `pending` (not
+yet `succeeded`) buy, webhook redelivery, a full KYC → convert flow for a **sent** order (under
+the cap, over the cap, and a failed auto-send), a full **keep** flow (plain, and with an instant
+convert, plus the KYC gate), the full **sell** flow (bank and mobile-money payout, a successful
+sell, idempotent webhook redelivery, a failed sell, a failed payout, and an underpaid deposit —
+all falling back to manual review rather than guessing), and the **Telegram bot** (a wrong webhook
+secret rejected, `/start`, `/help`, a real order looked up by reference, a missing order handled
+gracefully, and an unrecognized message getting the human-handoff reply). Run all eight any time
+you change this folder.
 
 ## The old payout-service folder
 
@@ -252,7 +291,7 @@ Dashboard steps (dash.cloudflare.com, works fine from a phone browser):
 1. **Workers & Pages → KV → Create namespace**, name it `ORDERS`.
 2. **Workers & Pages → Create → Create Worker**, name it (e.g. `uptrade-rates`), deploy the default.
 3. Open it → **Edit code**, select all, delete, paste in the full contents of `bundle.js`, **Deploy**.
-4. **Settings → Variables and Secrets**: add `FIAT`, `MARGIN_PCT`, `MIN_ORDER`, `TOP_N`, `MIN_USD`, `MAX_USD`, `AUTO_CAP_USD`, `ALLOWED_ORIGIN`, `ALERT_URL` as plain text variables (same values as `wrangler.toml` above); add `BYBIT_KEY`, `BYBIT_SECRET`, `MORAPAY_PUBLIC_KEY`, `MORAPAY_SECRET_KEY`, `MORAPAY_WEBHOOK_SECRET` as **encrypted** secrets.
+4. **Settings → Variables and Secrets**: add `FIAT`, `MARGIN_PCT`, `MIN_ORDER`, `TOP_N`, `MIN_USD`, `MAX_USD`, `AUTO_CAP_USD`, `ALLOWED_ORIGIN`, `ALERT_URL` as plain text variables (same values as `wrangler.toml` above); add `BYBIT_KEY`, `BYBIT_SECRET`, `MORAPAY_PUBLIC_KEY`, `MORAPAY_SECRET_KEY`, `MORAPAY_WEBHOOK_SECRET`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET` as **encrypted** secrets.
 5. **Settings → Bindings → KV Namespace Bindings**: add one, variable name `ORDERS`, pointed at the namespace from step 1.
 6. Save — the Worker redeploys itself. Its URL is shown at the top of the Worker's page (`https://<name>.<your-subdomain>.workers.dev`).
 

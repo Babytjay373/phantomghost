@@ -32,3 +32,5 @@ ALERT_URL = "https://ntfy.sh/REPLACE-WITH-YOUR-OWN-SECRET-TOPIC-NAME"   # pick a
 #   wrangler secret put MORAPAY_PUBLIC_KEY      (pk_test_... while testing, pk_live_... to go live)
 #   wrangler secret put MORAPAY_SECRET_KEY      (sk_test_... / sk_live_... — never in the website or in chat)
 #   wrangler secret put MORAPAY_WEBHOOK_SECRET  (from the endpoint you create at business.morapay.io -> Developers -> Webhooks)
+#   wrangler secret put TELEGRAM_BOT_TOKEN       (from @BotFather — see worker/README.md's "Telegram support bot" section)
+#   wrangler secret put TELEGRAM_WEBHOOK_SECRET  (any long random string you pick yourself, then register it with Telegram's setWebhook)

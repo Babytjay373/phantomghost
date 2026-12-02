@@ -27,6 +27,7 @@ import { createCheckout, createQuote, createBuy, createCryptoCollection, createS
 import { startKycSession, readKycSession } from "./kyc.js";
 import { makeAccountKey, parseBalance, creditBalance, debitBalance, convertBalance, isKycApproved } from "./ledger.js";
 import { alert } from "./alert.js";
+import { verifyTelegramSecret, sendTelegramMessage, findOrderReference, describeOrderStatus, describeSellOrderStatus, WELCOME_TEXT, HELP_TEXT, fallbackText } from "./telegram.js";
 
 function balanceKey(accountKey) { return "bal:" + accountKey; }
 async function readBalance(env, accountKey) { return parseBalance(await env.ORDERS.get(balanceKey(accountKey))); }
@@ -416,6 +417,42 @@ async function handleWithdraw(accountKey, req, env) {
   }
 }
 
+/* Telegram support bot — see telegram.js's header comment for the full design and setup steps.
+   Answers a fixed, small set of things instantly (a welcome, help text, an order's live status);
+   anything else gets an honest "a person will reply" plus an alert so you actually do. */
+async function handleTelegramWebhook(req, env) {
+  if (!verifyTelegramSecret(req, env)) return new Response("invalid secret", { status: 401 });
+  var update;
+  try { update = await req.json(); } catch (e) { return new Response("bad json", { status: 400 }); }
+  var message = update && update.message;
+  var chatId = message && message.chat && message.chat.id;
+  var text = (message && message.text) || "";
+  if (!chatId) return new Response("ok", { status: 200 });   // non-message update (edited message, a reaction, etc.) — nothing to reply to
+
+  try {
+    if (/^\/start\b/.test(text)) {
+      await sendTelegramMessage(env, chatId, WELCOME_TEXT);
+    } else if (/^\/help\b/.test(text)) {
+      await sendTelegramMessage(env, chatId, HELP_TEXT);
+    } else {
+      var ref = findOrderReference(text);
+      if (ref && ref.kind === "order") {
+        var raw = await env.ORDERS.get(ref.id);
+        await sendTelegramMessage(env, chatId, describeOrderStatus(raw ? JSON.parse(raw) : null));
+      } else if (ref && ref.kind === "sell") {
+        var rawSell = await env.ORDERS.get(sellKey(ref.id));
+        await sendTelegramMessage(env, chatId, describeSellOrderStatus(rawSell ? JSON.parse(rawSell) : null));
+      } else {
+        await sendTelegramMessage(env, chatId, fallbackText());
+        await alert(env, "Telegram message needs a reply", "Chat " + chatId + (message.from && message.from.username ? " (@" + message.from.username + ")" : "") + ": " + text, "high");
+      }
+    }
+  } catch (e) {
+    await alert(env, "Telegram bot error", "Couldn't reply to chat " + chatId + ": " + e.message, "high");
+  }
+  return new Response("ok", { status: 200 });
+}
+
 export default {
   async fetch(req, env, ctx) {
     if (req.method === "OPTIONS") return new Response(null, { headers: cors(env) });
@@ -428,6 +465,7 @@ export default {
     var sm = url.pathname.match(/^\/sell-order\/([A-Za-z0-9-]+)$/);
     if (req.method === "GET" && sm) return handleGetSellOrder(sm[1], env);
     if (req.method === "POST" && url.pathname === "/webhook/morapay") return handleMorapayWebhook(req, env);
+    if (req.method === "POST" && url.pathname === "/webhook/telegram") return handleTelegramWebhook(req, env);
     if (req.method === "POST" && url.pathname === "/kyc/start") return handleKycStart(req, env);
     var kycM = url.pathname.match(/^\/kyc\/([A-Za-z0-9_]+)$/);
     if (req.method === "GET" && kycM) return handleKycStatus(kycM[1], env);

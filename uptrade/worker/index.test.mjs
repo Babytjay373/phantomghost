@@ -22,6 +22,7 @@ var env = {
   ALLOWED_ORIGIN: "https://uptrade.test",
   BYBIT_KEY: "k", BYBIT_SECRET: "s",
   MORAPAY_PUBLIC_KEY: "pk_test_x", MORAPAY_SECRET_KEY: "sk_test_x", MORAPAY_WEBHOOK_SECRET: WEBHOOK_SECRET,
+  TELEGRAM_BOT_TOKEN: "tg_test_token", TELEGRAM_WEBHOOK_SECRET: "tgwh_test",
   ORDERS: fakeKV()
 };
 var ctx = { waitUntil: function () {} };
@@ -69,8 +70,13 @@ globalThis.fetch = async function (url, opt) {
   }
   if (u.endsWith("/v2/kyc")) return { ok: true, json: async () => ({ data: { status: kycStatus, redirect_url: "https://kyc.morapay.test/session/x" }, meta: { request_id: "req_kyc" } }) };
   if (u.includes("/v2/kyc/")) return { ok: true, json: async () => ({ data: { status: kycStatus, redirect_url: null }, meta: { request_id: "req_kyc2" } }) };
+  if (u.includes("api.telegram.org/bottg_test_token/sendMessage")) {
+    telegramSent.push(JSON.parse(opt.body));
+    return { ok: true, json: async () => ({ ok: true, result: {} }) };
+  }
   throw new Error("unexpected fetch to " + u);
 };
+var telegramSent = [];
 
 function req(method, path, body, headers) {
   return new Request("https://worker.test" + path, { method: method, body: body, headers: headers || {} });
@@ -330,6 +336,45 @@ function cryptoCollectionWebhookBody(collectionId, reference, status, overrides)
   assert.equal(btcSellRes.status, 400, "BTC isn't sellable yet");
 
   console.log("sell (bank + momo payout, success, redelivery, failed sell, failed payout, underpaid) passed");
+}
+
+/* ── Telegram support bot ── */
+function tgReq(text, chatId, secret) {
+  var body = JSON.stringify({ update_id: 1, message: { message_id: 1, chat: { id: chatId || 555 }, from: { username: "tester" }, text: text } });
+  var headers = {};
+  if (secret !== null) headers["x-telegram-bot-api-secret-token"] = secret === undefined ? "tgwh_test" : secret;
+  return req("POST", "/webhook/telegram", body, headers);
+}
+{
+  telegramSent.length = 0;
+  var badSecret = await worker.fetch(tgReq("/start", 1, "wrong"), env, ctx);
+  assert.equal(badSecret.status, 401, "a wrong/missing Telegram secret token must be rejected");
+  assert.equal(telegramSent.length, 0);
+
+  var startRes = await worker.fetch(tgReq("/start"), env, ctx);
+  assert.equal(startRes.status, 200);
+  assert.equal(telegramSent.length, 1);
+  assert.match(telegramSent[0].text, /welcome/i);
+
+  await worker.fetch(tgReq("/help"), env, ctx);
+  assert.match(telegramSent[1].text, /order reference/i);
+
+  // an order-status lookup through the bot, using a real order created earlier in this file
+  var botOrderRes = await worker.fetch(req("POST", "/order", JSON.stringify({ coin: "usdt", usd: "20", wallet: usdtEvmWallet, contact: "a@b.com" })), env, ctx);
+  var botOrder = await botOrderRes.json();
+  await worker.fetch(tgReq("hey, checking on " + botOrder.id), env, ctx);
+  assert.match(telegramSent[2].text, new RegExp(botOrder.id), "the bot must echo back the actual order id it found");
+  assert.match(telegramSent[2].text, /pending_payment|waiting for payment/i);
+
+  await worker.fetch(tgReq("my order UPS-ZZ99ZZ where is it"), env, ctx);
+  assert.match(telegramSent[3].text, /couldn't find/i, "a reference with no matching order must say so, not crash");
+
+  // anything it can't answer gets a human-handoff reply, and must alert the operator too (no ALERT_URL in
+  // this test env, so alert() is a silent no-op, but it must not throw or block the Telegram reply)
+  await worker.fetch(tgReq("is there a referral program?"), env, ctx);
+  assert.match(telegramSent[4].text, /team member/i);
+
+  console.log("Telegram support bot (secret check, /start, /help, order lookup, fallback) passed");
 }
 
 /* ── rejections: bad coin, LTC no longer orderable, unknown route ── */
