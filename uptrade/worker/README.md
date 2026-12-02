@@ -1,10 +1,11 @@
 # Uptrade worker (rates + orders + Morapay payment and payout)
 
-Four jobs, one Worker:
+Jobs, in one Worker:
 1. **`GET /rates`** — reads Bybit P2P adverts for USDT and BTC, applies your margin. (LTC was dropped — see below.)
-2. **`POST /order`** — a customer's buy request: validates it, locks Uptrade's own quote, and opens a **Morapay Checkout session** for the customer's full (marked-up) payment.
+2. **`POST /order`** — a customer's buy request: validates it, locks Uptrade's own quote, and opens a **Morapay Checkout session** for the customer's full (marked-up) payment. A customer can ask to send the coin to their own wallet (the original flow), or to **keep** it in a custodial Uptrade balance instead (see "Custody, conversion and KYC" below) — the latter requires an approved KYC account key.
 3. The buy page and `order.html` call **Morapay's public API directly from the browser** (using a short-lived `session_secret`, never your API keys) to actually collect the Mobile Money payment.
-4. **`POST /webhook/morapay`** — Morapay tells this the moment that Checkout completes. At or under `AUTO_CAP_USD`, in USDT or BTC, it fires a *second*, smaller Morapay buy — funded from Uptrade's own Morapay balance — to actually send the coin. Above the cap, on any other coin, or if anything fails, it alerts you and waits for you to send it by hand.
+4. **`POST /webhook/morapay`** — Morapay tells this the moment that Checkout completes. For a "send" order, at or under `AUTO_CAP_USD` in USDT or BTC, it fires a *second*, smaller Morapay buy — funded from Uptrade's own Morapay balance — to actually send the coin; above the cap, on any other coin, or if anything fails, it alerts you and waits for you to send it by hand. For a "keep" order, it simply credits the coin to the customer's custodial balance — no buy, no wallet, no cap involved.
+5. **`POST /kyc/start`**, **`GET /kyc/:accountKey`**, **`GET /balance/:accountKey`**, **`POST /balance/:accountKey/convert`**, **`POST /balance/:accountKey/withdraw`** — the custody feature's own routes, covered below.
 
 ## The hybrid-margin design, in full
 
@@ -21,6 +22,62 @@ So the margin lives in a gap between two separate Morapay calls instead:
 - ❓ **USDT's real settlement network.** Morapay's documented chains are Ethereum, Base, Arbitrum, Optimism, Polygon, BNB and Solana — no TRON appears anywhere. Their "checkout tokens" table shows USDT only on Solana. Wallet validation here accepts both an EVM-style (`0x...`) and a Solana-style address until a real test buy confirms which one Morapay actually sends to. **Send yourself a tiny real test order before trusting this with a customer's money, and tighten the wallet regex in `orders.js` once you know.**
 - ❓ **Whether `POST /v2/buys` can be funded from Uptrade's own balance at all**, without re-collecting from a payer. The request schema makes `payment_method`/`phone_number` optional (not required), which is the basis for this design, but Morapay's docs don't say outright what an omitted `payment_method` does. `createBuy()` in `morapay.js` deliberately omits them — **test this exact call against TEST keys first.** If it instead tries to charge someone, every auto-send attempt will fail cleanly and fall back to a manual alert (see `index.js`'s `attemptAutoSend`) — it will never silently double-charge a customer, but it also won't actually auto-send until this is confirmed to work as hoped.
 - ❓ **The exact webhook event `type` for a completed Checkout.** Morapay's docs only show one example event, for their separate Payment Links product (`payment_link.paid`). The webhook handler here matches on `data.status === "COMPLETED"` plus a reference match instead of a specific `type` string, which should be more robust to this — but confirm against a real test webhook once you can see one land.
+
+## Custody, conversion and KYC
+
+A customer can choose to have Uptrade **hold** the coin they just bought instead of sending it
+anywhere, convert between held coins, and later withdraw to a wallet. Because this is custodial —
+Uptrade is holding someone else's money, not just relaying a payment — every balance is gated on
+Morapay's own hosted end-user KYC before it can be credited.
+
+**Files:** `ledger.js` (pure balance math — credit, debit, convert; see its own header comment for
+the money-safety reasoning) and `kyc.js` (the Morapay KYC API client). `index.js` wires both into
+the routes below.
+
+**Account keys, not logins.** There's no username/password system. `POST /kyc/start` mints a long,
+random `accountKey` (if the caller doesn't already have one) and returns it along with a Morapay
+hosted-KYC `redirectUrl`. The front end must store that key (e.g. in the browser) and send it back
+on every later call — it is a bearer credential: whoever has it can see and spend that balance,
+so treat it like a password, never put it in a URL you'd log or share.
+
+**The flow:**
+1. `POST /kyc/start { email, accountKey? }` → mints an `accountKey` if none was given, starts a
+   Morapay KYC session, stores its id against that account, returns `{ accountKey, status, redirectUrl }`.
+   Send the customer to `redirectUrl` to complete Morapay's hosted ID check.
+2. `GET /kyc/:accountKey` → re-polls Morapay for that account's current status (`pending` /
+   `in_review` / `approved` / `declined`) and stores it. Call this when the customer returns from
+   the hosted flow.
+3. Once `status` is `approved`, `POST /order` with `{ keep: true, accountKey, coin, usd, contact }`
+   (no `wallet` needed) is accepted; without an approved account key it's refused with 403.
+   `validateOrder` in `orders.js` can only check that an `accountKey` was supplied at all — the
+   actual KYC-approved check needs KV, so it lives in `index.js`'s `handleCreateOrder`.
+4. When the webhook confirms payment, a "keep" order **never** triggers a Morapay buy — see
+   `index.js`'s webhook handler — it just credits `order.coinQty` of `order.coin` to the balance
+   under `order.accountKey`. The fiat the customer just paid (full margin included) already sits
+   in Uptrade's own Morapay balance, same as any other order; nothing needs to move yet.
+5. `GET /balance/:accountKey` → `{ usdt, btc, kycStatus }`. No secrets in the response.
+6. `POST /balance/:accountKey/convert { fromCoin, toCoin, amount }` → swaps between USDT and BTC
+   **inside the ledger only**, priced off Uptrade's own unmarked reference rate (`rates[coin].ref`,
+   not `.buy`) — no new margin, since the customer already paid Uptrade's margin once, at purchase.
+   Fails closed (400) on an insufficient balance, a missing rate, or converting a coin into itself.
+7. `POST /balance/:accountKey/withdraw { coin, qty, wallet }` → debits the balance **first**, then
+   performs a real Morapay quote + buy (the same hybrid mechanism `attemptAutoSend` uses, costed at
+   the unmarked reference rate) to actually send the coin to an external wallet. If that buy fails,
+   the debit is rolled back and an urgent alert fires — a failed withdrawal can never silently lose
+   the customer's balance, same fail-safe philosophy as the rest of this Worker.
+
+**What's unconfirmed, same spirit as the rest of this doc:**
+- ❓ **The KYC session id.** Morapay's documented response for starting a session is only
+  `{ status, redirect_url }` — no session id. `kyc.js` reuses the `Idempotency-Key` it generates
+  as the id for the later `GET /v2/kyc/{session_id}` lookup, since that path param's format
+  matches the Idempotency-Key pattern exactly. This is inferred, not documented — confirm against
+  a real response once KYB is approved, and watch for a 404 on that lookup if it's wrong.
+- ❓ **KYC country/fiat_code.** `startKycSession` hardcodes `country: "GH"` and defaults
+  `fiat_code` to `env.FIAT` — fine while Uptrade only serves Ghana; revisit if that changes.
+
+**Not yet built:** front-end UI for any of this (choosing "keep" at checkout, a KYC redirect
+page, a balance/convert/withdraw page). The backend above is deliberately built and tested first —
+getting the accounting right matters more than the UI for a feature that holds customer money.
 
 ## Deploy
 
@@ -52,11 +109,13 @@ reporting a send that didn't actually happen.
 
 ## Tests
 
-`node rates.test.mjs`, `node orders.test.mjs`, `node morapay.test.mjs`, `node index.test.mjs` — the
-first three are pure logic with no network; `index.test.mjs` is a full integration test of the
-Worker's routes against a fake KV store and a mocked Morapay/Bybit network, covering the happy
-path, a forged webhook signature, over-the-cap orders, a failed auto-send, a `pending` (not yet
-`succeeded`) buy, and webhook redelivery. Run all four any time you change this folder.
+`node rates.test.mjs`, `node orders.test.mjs`, `node morapay.test.mjs`, `node ledger.test.mjs`,
+`node kyc.test.mjs`, `node index.test.mjs` — the first five are pure logic with no network;
+`index.test.mjs` is a full integration test of the Worker's routes against a fake KV store and a
+mocked Morapay/Bybit network, covering the happy path, a forged webhook signature, over-the-cap
+orders, a failed auto-send, a `pending` (not yet `succeeded`) buy, webhook redelivery, and the
+full KYC → keep → convert → withdraw (and a rolled-back failed withdrawal) custody flow. Run all
+six any time you change this folder.
 
 ## The old payout-service folder
 

@@ -26,7 +26,7 @@ var env = {
 };
 var ctx = { waitUntil: function () {} };
 
-var checkouts = {}, buyBehavior = "succeed";   // tests flip this to exercise failure paths
+var checkouts = {}, buyBehavior = "succeed", kycStatus = "pending";   // tests flip these to exercise different paths
 globalThis.fetch = async function (url, opt) {
   var u = String(url);
   if (u.includes("/market/tickers")) return { ok: true, json: async () => ({ result: { list: [{ lastPrice: "97000" }] } }) };
@@ -49,6 +49,8 @@ globalThis.fetch = async function (url, opt) {
     if (buyBehavior === "pending") return { ok: true, json: async () => ({ data: { id: "buy_1", status: "pending", direction: "buy", reference: "r", provider: "p", pay: { amount: "1", currency: "GHS" }, receive: { amount: "1", currency: "USDT" } }, meta: { request_id: "req_3" } }) };
     return { ok: true, json: async () => ({ data: { id: "buy_ok_1", status: "succeeded", direction: "buy", reference: "r", provider: "p", pay: { amount: "1", currency: "GHS" }, receive: { amount: "1", currency: "USDT" } }, meta: { request_id: "req_3" } }) };
   }
+  if (u.endsWith("/v2/kyc")) return { ok: true, json: async () => ({ data: { status: kycStatus, redirect_url: "https://kyc.morapay.test/session/x" }, meta: { request_id: "req_kyc" } }) };
+  if (u.includes("/v2/kyc/")) return { ok: true, json: async () => ({ data: { status: kycStatus, redirect_url: null }, meta: { request_id: "req_kyc2" } }) };
   throw new Error("unexpected fetch to " + u);
 };
 
@@ -147,6 +149,68 @@ var usdtEvmWallet = "0x742d35Cc6634C0532925a3b844Bc9e7595f0bEb0";
   var after2 = await (await worker.fetch(req("GET", "/order/" + created.id), env, ctx)).json();
   assert.equal(after2.txid, after1.txid, "a redelivered webhook must not re-trigger a second send");
   console.log("redelivered webhook is idempotent");
+}
+
+/* ── KYC + custodial balance: start KYC, get approved, keep a buy, convert, withdraw ── */
+{
+  kycStatus = "pending";
+  var startRes = await worker.fetch(req("POST", "/kyc/start", JSON.stringify({ email: "a@b.com" })), env, ctx);
+  assert.equal(startRes.status, 200);
+  var started = await startRes.json();
+  assert.ok(started.accountKey && started.redirectUrl, "starting KYC must mint an account key and hand back Morapay's hosted redirect");
+  assert.equal(started.status, "pending");
+  var accountKey = started.accountKey;
+
+  // A keep order is refused before KYC is approved, even with a real (pending) account key
+  var refused = await worker.fetch(req("POST", "/order", JSON.stringify({ coin: "usdt", usd: "20", keep: true, accountKey: accountKey, contact: "a@b.com" })), env, ctx);
+  assert.equal(refused.status, 403, "keep orders must be gated on KYC approval, not just having an account key");
+
+  kycStatus = "approved";
+  var statusRes = await worker.fetch(req("GET", "/kyc/" + accountKey), env, ctx);
+  var statusBody = await statusRes.json();
+  assert.equal(statusBody.status, "approved");
+
+  var keepRes = await worker.fetch(req("POST", "/order", JSON.stringify({ coin: "usdt", usd: "20", keep: true, accountKey: accountKey, contact: "a@b.com" })), env, ctx);
+  assert.equal(keepRes.status, 200, "a keep order is accepted once KYC is approved");
+  var keepOrder = await keepRes.json();
+  var keepBody = morapayWebhookBody(keepOrder.id, "COMPLETED");
+  var keepWh = await worker.fetch(req("POST", "/webhook/morapay", keepBody, { "morapay-signature": sign(keepBody) }), env, ctx);
+  assert.equal(keepWh.status, 200);
+  var keptOrderCheck = await (await worker.fetch(req("GET", "/order/" + keepOrder.id), env, ctx)).json();
+  assert.equal(keptOrderCheck.status, "kept", "a kept order's own status reflects the credit, not sent/awaiting_manual_payout");
+
+  var bal1 = await (await worker.fetch(req("GET", "/balance/" + accountKey), env, ctx)).json();
+  assert.ok(bal1.usdt > 0, "the bought USDT must land in the custodial balance");
+  assert.equal(bal1.btc, 0);
+  assert.equal(bal1.kycStatus, "approved");
+
+  // convert all the held USDT into BTC, margin-free at the reference rate
+  var convRes = await worker.fetch(req("POST", "/balance/" + accountKey + "/convert", JSON.stringify({ fromCoin: "usdt", toCoin: "btc", amount: bal1.usdt })), env, ctx);
+  assert.equal(convRes.status, 200);
+  var bal2 = await (await worker.fetch(req("GET", "/balance/" + accountKey), env, ctx)).json();
+  assert.equal(bal2.usdt, 0);
+  assert.ok(bal2.btc > 0, "the converted amount must land as BTC");
+
+  // withdraw the BTC to an external wallet: a real Morapay buy is performed, debit sticks on success
+  var wdRes = await worker.fetch(req("POST", "/balance/" + accountKey + "/withdraw", JSON.stringify({ coin: "btc", qty: bal2.btc, wallet: usdtEvmWallet })), env, ctx);
+  assert.equal(wdRes.status, 200);
+  var afterWithdraw = await (await worker.fetch(req("GET", "/balance/" + accountKey), env, ctx)).json();
+  assert.equal(afterWithdraw.btc, 0, "a successful withdrawal debits the balance");
+
+  // a failed withdrawal buy must roll the debit back, never lose the customer's balance
+  var seedRes = await worker.fetch(req("POST", "/order", JSON.stringify({ coin: "usdt", usd: "10", keep: true, accountKey: accountKey, contact: "a@b.com" })), env, ctx);
+  var seedOrder = await seedRes.json();
+  var seedBody = morapayWebhookBody(seedOrder.id, "COMPLETED");
+  await worker.fetch(req("POST", "/webhook/morapay", seedBody, { "morapay-signature": sign(seedBody) }), env, ctx);
+  var seeded = await (await worker.fetch(req("GET", "/balance/" + accountKey), env, ctx)).json();
+  assert.ok(seeded.usdt > 0);
+  buyBehavior = "network_error";
+  var failedWd = await worker.fetch(req("POST", "/balance/" + accountKey + "/withdraw", JSON.stringify({ coin: "usdt", qty: seeded.usdt, wallet: usdtEvmWallet })), env, ctx);
+  assert.equal(failedWd.status, 503);
+  var afterFailedWithdraw = await (await worker.fetch(req("GET", "/balance/" + accountKey), env, ctx)).json();
+  assert.equal(afterFailedWithdraw.usdt, seeded.usdt, "a failed withdrawal buy must be rolled back, not silently lose the balance");
+  buyBehavior = "succeed";
+  console.log("KYC + custodial balance (keep, convert, withdraw, withdrawal rollback) passed");
 }
 
 /* ── rejections: bad coin, LTC no longer orderable, unknown route ── */

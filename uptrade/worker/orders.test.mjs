@@ -55,4 +55,14 @@ var v2 = validateOrder({ coin: "usdt", usd: "100", wallet: goodUsdtEvm, contact:
 var order2 = newOrder(v2, rates, { AUTO_CAP_USD: "30" });
 assert.equal(order2.autoEligible, false, "$100 is over the $30 cap");
 
+// "keep" orders: no wallet needed, but an account key is required (minted via /kyc/start in index.js)
+assert.equal(validateOrder({ coin: "usdt", usd: "50", keep: true, contact: "a@b.com" }).ok, false, "keep without an account key is rejected");
+var vKeep = validateOrder({ coin: "usdt", usd: "50", keep: true, accountKey: "ak_test", contact: "a@b.com" });
+assert.equal(vKeep.ok, true, "keep with an account key needs no wallet");
+assert.equal(vKeep.wallet, "", "wallet is simply absent for a keep order");
+var orderKeep = newOrder(vKeep, rates, { AUTO_CAP_USD: "30" });
+assert.equal(orderKeep.keep, true);
+assert.equal(orderKeep.accountKey, "ak_test");
+assert.equal(orderKeep.autoEligible, false, "a kept order never auto-sends, even under the cap");
+
 console.log("all orders tests passed");
