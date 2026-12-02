@@ -17,6 +17,7 @@ AUTO_CAP_USD = "30"     # orders at or below this, in USDT or BTC, auto-send wit
 ALLOWED_ORIGIN = "https://phantomghost.online"
 ALERT_URL = "https://ntfy.sh/REPLACE-WITH-YOUR-OWN-SECRET-TOPIC-NAME"   # pick a long, hard-to-guess topic name
 # MORAPAY_BASE = "https://api.morapay.io"   # uncomment only if Morapay ever gives you a different base URL
+# MORAPAY_SELL_NETWORK = "ETHEREUM"   # which chain a sell order's crypto-collection deposit address is created on; see worker/README.md's "Sell crypto for cash" section — unconfirmed which chain actually carries USDT, this is a best guess, change once you know
 
 # Manual rate mode (optional): set these, with no BYBIT_KEY, to price off fixed numbers you set
 # yourself instead of calling Bybit — useful for testing the order/payment/payout flow before

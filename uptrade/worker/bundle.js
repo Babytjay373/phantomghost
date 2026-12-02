@@ -211,6 +211,102 @@ function newOrder(input, rates, env) {
 
 function isExpired(order, now) { return (now || Date.now()) > order.expiresAt; }
 
+/* ======== sell.js ======== */
+/* Uptrade — sell order logic. Pure functions, no network, so they're fully unit-testable.
+   A customer deposits crypto and gets paid out in cash (bank or mobile money) — the mirror of
+   orders.js's buy flow. See worker/README.md's "Sell crypto for cash" section for the full
+   design, including what's confirmed vs. unconfirmed about Morapay's side of this. */
+
+/* A short, URL/SMS-safe reference, same shape as orders.js's makeReference but a different
+   prefix so a sell and a buy order can never collide in the same KV namespace. */
+function makeSellReference() {
+  var chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";   // no 0/O/1/I, so it's easy to read back over the phone
+  var out = "UPS-";
+  for (var i = 0; i < 6; i++) out += chars[Math.floor(Math.random() * chars.length)];
+  return out;
+}
+
+/* Collections only confirmed to accept USDC or USDT (Morapay's own docs: "Collect USDC or USDT
+   to a deposit address") — no BTC deposit support found anywhere, unlike the buy side where BTC
+   is a real destination. BTC selling is left out entirely rather than built against a guess. */
+var SELL_COINS = { usdt: true };
+
+/* Locks what the customer will actually be paid: coinAmt of coin, priced at Uptrade's own
+   Bybit-derived reference rate with its margin taken OFF (paying the customer less than market,
+   mirroring the buy side's margin-on markup), in GHS. Unlike the buy side, Uptrade's own later
+   sell to Morapay happens AFTER the crypto deposit is confirmed, at whatever rate Morapay gives
+   then — so there's real timing risk here (the market can move between this quote and the
+   customer's deposit landing) that the buy side's design doesn't have. Flagged, not solved. */
+function lockSellPayout(coin, coinAmt, rates, marginPct) {
+  var q = rates && rates[coin];
+  if (!q || !isFinite(coinAmt) || coinAmt <= 0) return null;
+  var margin = isFinite(marginPct) ? marginPct : (isFinite(rates.marginPct) ? rates.marginPct : 0);
+  var payoutFiatAmount = Math.round(coinAmt * q.ref * (1 - margin / 100) * 100) / 100;
+  return { fiat: rates.fiat, payoutFiatAmount: payoutFiatAmount, coinRefRate: q.ref };
+}
+
+function validateSellOrder(body, opts) {
+  opts = opts || {};
+  var minUsd = opts.minUsd || 3, maxUsd = opts.maxUsd || 500;
+  if (!body || typeof body !== "object") return { ok: false, error: "Bad request." };
+  var coin = String(body.coin || "").toLowerCase();
+  if (!SELL_COINS[coin]) return { ok: false, error: "That coin can't be sold here yet." };
+  var coinAmt = parseFloat(body.coinAmt);
+  if (!isFinite(coinAmt) || coinAmt <= 0) return { ok: false, error: "Enter how much you're selling." };
+
+  var payout = String(body.payoutMethod || "").toLowerCase();   // "bank" | "momo"
+  var payoutDetails;
+  if (payout === "bank") {
+    var accountNumber = String(body.accountNumber || "").trim();
+    var bankCode = String(body.bankCode || "").trim();
+    if (!accountNumber || !bankCode) return { ok: false, error: "Add your bank account number and bank." };
+    payoutDetails = { accountNumber: accountNumber, bankCode: bankCode };
+  } else if (payout === "momo") {
+    var phoneNumber = String(body.phoneNumber || "").trim();
+    var carrier = String(body.carrier || "").toUpperCase();   // MTN | TELECEL | AIRTELTIGO
+    if (!/^(MTN|TELECEL|AIRTELTIGO)$/.test(carrier)) return { ok: false, error: "Pick MTN, Telecel, or AirtelTigo." };
+    if (!/^\+?[0-9]{9,15}$/.test(phoneNumber.replace(/\s+/g, ""))) return { ok: false, error: "Enter a valid mobile money number." };
+    payoutDetails = { phoneNumber: phoneNumber, carrier: carrier };
+  } else {
+    return { ok: false, error: "Choose bank or mobile money to get paid." };
+  }
+
+  var contact = String(body.contact || "").trim();
+  if (!contact) return { ok: false, error: "Add a way to reach you (email or WhatsApp)." };
+
+  return { ok: true, coin: coin, coinAmt: coinAmt, payoutMethod: payout, payoutDetails: payoutDetails, contact: contact, minUsd: minUsd, maxUsd: maxUsd };
+}
+
+/* usd-equivalent bound check needs live rates (to turn coinAmt into a dollar figure), so it's
+   split out from validateSellOrder (pure body-shape validation) the same way orders.js splits
+   validateOrder from newOrder — this runs once rates are in hand. */
+function checkSellBounds(coinAmt, coin, rates, minUsd, maxUsd) {
+  var q = rates && rates[coin];
+  if (!q || !isFinite(rates.fiatPerUsd) || !rates.fiatPerUsd) return { ok: false, error: "Rates unavailable right now, try again shortly." };
+  var usdEquivalent = (coinAmt * q.ref) / rates.fiatPerUsd;
+  if (usdEquivalent < minUsd || usdEquivalent > maxUsd) return { ok: false, error: "Amount must be between $" + minUsd + " and $" + maxUsd + " worth." };
+  return { ok: true };
+}
+
+/* A sell order's lifecycle: awaiting_deposit -> (deposit confirmed, sold and paid out
+   synchronously in the webhook) -> paid_out | awaiting_manual_payout | expired */
+function newSellOrder(input, rates, env) {
+  var quote = lockSellPayout(input.coin, input.coinAmt, rates, parseFloat(env && env.MARGIN_PCT));
+  if (!quote) return null;
+  var now = Date.now();
+  return {
+    id: makeSellReference(),
+    coin: input.coin, coinAmt: input.coinAmt, contact: input.contact,
+    payoutMethod: input.payoutMethod, payoutDetails: input.payoutDetails,
+    fiat: quote.fiat, payoutFiatAmount: quote.payoutFiatAmount, coinRefRate: quote.coinRefRate,
+    status: "awaiting_deposit",
+    createdAt: now,
+    expiresAt: now + 60 * 60 * 1000   // an hour to actually send the crypto deposit — longer than a buy's 15 min, since this is an on-chain transfer, not a Mobile Money prompt
+  };
+}
+
+function isSellExpired(order, now) { return (now || Date.now()) > order.expiresAt; }
+
 /* ======== morapay.js ======== */
 /* Uptrade — Morapay v2 API client. Docs: https://docs.morapay.io/
    Auth: HMAC-SHA256 over "{ts}.{METHOD}.{pathWithQuery}.{sha256HexOfRawBody}", signed with
@@ -277,6 +373,48 @@ function createBuy(env, quoteId, destinationWallet, idempotencyKey) {
 }
 
 function getBuy(env, id) { return call(env, "GET", "/v2/buys/" + encodeURIComponent(id)); }
+
+/* ── sell side: a customer deposits crypto, Uptrade sells it and pays the customer out.
+   See worker/README.md's "Sell crypto for cash" section for the full design and the open
+   questions this leans on (same shape as createBuy's above: omitting a destination on createSell
+   is UNCONFIRMED to settle to Uptrade's own balance rather than failing or going nowhere — test
+   against TEST keys, and if it fails, the webhook handler falls back to a manual alert rather
+   than guessing). ── */
+
+/* A one-time deposit address for the customer to send their coin to. network is one of the
+   collection networks Morapay documents: BASE, ETHEREUM, BNB, POLYGON, ARBITRUM, OPTIMISM,
+   AVALANCHE — WHICH of these actually carries USDT is unconfirmed (their docs say collections
+   accept "USDC or USDT" but the network enum doesn't call out which chain(s) support USDT
+   specifically). env.MORAPAY_SELL_NETWORK lets this be set without a code change once known;
+   defaults to ETHEREUM as the most conservative guess (USDT's original, most liquid chain). */
+function createCryptoCollection(env, amount, currency, reference, expiresInSeconds) {
+  var body = { amount: { amount: amount, currency: currency }, network: env.MORAPAY_SELL_NETWORK || "ETHEREUM", reference: reference, expires_in_seconds: expiresInSeconds || 3600 };
+  return call(env, "POST", "/v2/crypto-collections", body);
+}
+function getCryptoCollection(env, id) { return call(env, "GET", "/v2/crypto-collections/" + encodeURIComponent(id)); }
+
+/* Executes a sell at the quoted rate with NO destination fields — see the file header: this is
+   meant to settle the proceeds into Uptrade's own Morapay balance, same unconfirmed mechanic as
+   createBuy() above. */
+function createSell(env, quoteId, idempotencyKey) {
+  return call(env, "POST", "/v2/sells", { quote_id: quoteId }, { "Idempotency-Key": idempotencyKey });
+}
+
+/* Saves the CUSTOMER's own payout destination (bank or mobile money) as a one-off recipient, so
+   Uptrade can pay them the margin-adjusted amount via createPayout() below. The exact field names
+   inside `details` are inferred from the plain fields /v2/sells itself accepts (account_number +
+   bank_code for bank; phone_number + network_provider for mobile money) — /v2/recipients'
+   `details` object is undocumented beyond "an object," so this is a best-effort guess, not a
+   confirmed shape. Confirm against a real TEST response before relying on it. */
+function createRecipient(env, type, currency, details, idempotencyKey) {
+  return call(env, "POST", "/v2/recipients", { type: type, currency: currency, details: details }, { "Idempotency-Key": idempotencyKey });
+}
+
+/* Pays out from Uptrade's OWN settled balance to a saved recipient — this is the step that
+   actually sends the customer their (margin-adjusted) cash. */
+function createPayout(env, amount, currency, recipientId, reference, idempotencyKey) {
+  return call(env, "POST", "/v2/payouts", { payout: { amount: amount, currency: currency }, recipient_id: recipientId, reference: reference }, { "Idempotency-Key": idempotencyKey });
+}
 
 /* ── checkout: this is what actually collects the customer's full, marked-up payment ── */
 function createCheckout(env, amount, currency, reference, expiresInSeconds) {
@@ -523,6 +661,122 @@ async function handleGetOrder(id, env) {
   }, 200, cors(env));
 }
 
+function sellKey(id) { return "sell:" + id; }
+
+/* Creates a sell order: locks what the customer will be paid, opens a crypto-collection deposit
+   address for them to send their coin to. Nothing is sold or paid out yet — that happens
+   synchronously inside the webhook once the deposit is confirmed (handleCryptoCollectionEvent). */
+async function handleCreateSellOrder(req, env) {
+  var body;
+  try { body = await req.json(); } catch (e) { return json({ error: "Bad request body." }, 400, cors(env)); }
+  var v = validateSellOrder(body, { minUsd: parseFloat(env.MIN_USD || "3"), maxUsd: parseFloat(env.MAX_USD || "500") });
+  if (!v.ok) return json({ error: v.error }, 400, cors(env));
+  var rates;
+  try { rates = await getRates(env); } catch (e) { return json({ error: "Rates unavailable right now, try again shortly." }, 503, cors(env)); }
+  var bounds = checkSellBounds(v.coinAmt, v.coin, rates, v.minUsd, v.maxUsd);
+  if (!bounds.ok) return json({ error: bounds.error }, 400, cors(env));
+  var order = newSellOrder(v, rates, env);
+  if (!order) return json({ error: "Could not price that coin right now." }, 503, cors(env));
+
+  try {
+    var collection = await createCryptoCollection(env, order.coinAmt.toFixed(6), order.coin.toUpperCase(), order.id, 3600);
+    order.collectionId = collection.id;
+    order.depositAddress = collection.deposit && collection.deposit.address;
+    order.depositAmount = (collection.deposit && collection.deposit.amount) || order.coinAmt;
+  } catch (e) {
+    return json({ error: "Could not open a deposit address right now, try again shortly." }, 503, cors(env));
+  }
+
+  await env.ORDERS.put(sellKey(order.id), JSON.stringify(order), { expirationTtl: 60 * 60 * 24 });
+  await alert(env, "New sell order " + order.id, order.coinAmt + " " + order.coin.toUpperCase() + " -> pay out " + order.fiat + " " + order.payoutFiatAmount + " via " + order.payoutMethod + ", ref " + order.id, "default");
+  return json({
+    id: order.id, status: order.status, coin: order.coin, coinAmt: order.coinAmt,
+    depositAddress: order.depositAddress, depositAmount: order.depositAmount,
+    payoutFiatAmount: order.payoutFiatAmount, payCurrency: order.fiat, expiresAt: order.expiresAt
+  }, 200, cors(env));
+}
+
+async function handleGetSellOrder(id, env) {
+  var raw = await env.ORDERS.get(sellKey(id));
+  if (!raw) return json({ error: "Sell order not found." }, 404, cors(env));
+  var order = JSON.parse(raw);
+  if (order.status === "awaiting_deposit" && isSellExpired(order)) {
+    order.status = "expired";
+    await env.ORDERS.put(sellKey(id), JSON.stringify(order), { expirationTtl: 60 * 60 * 24 });
+  }
+  return json({
+    id: order.id, status: order.status, coin: order.coin, coinAmt: order.coinAmt,
+    depositAddress: order.depositAddress, depositAmount: order.depositAmount,
+    payoutFiatAmount: order.payoutFiatAmount, payCurrency: order.fiat,
+    payoutTxid: order.payoutTxid || null
+  }, 200, cors(env));
+}
+
+/* Runs once the customer's crypto deposit is confirmed: sells it at Morapay's own rate (settling
+   to Uptrade's own balance — see morapay.js's createSell comment on why that's unconfirmed but
+   intended) and pays the customer the smaller, margin-adjusted amount locked at order time via a
+   separate merchant payout. Mirrors attemptAutoSend's fail-safe shape: any failure here falls
+   back to a manual alert with everything needed to finish it by hand, never a silent loss —
+   the crypto is already safely in Uptrade's Morapay balance by the time this runs regardless of
+   whether the rest of this function succeeds. */
+async function handleCryptoCollectionEvent(data, env) {
+  var reference = data && data.reference;
+  if (!reference) return new Response("ignored", { status: 200 });
+  var raw = await env.ORDERS.get(sellKey(reference));
+  if (!raw) { await alert(env, "Unmatched crypto deposit", "Collection " + (data.id || "") + " (ref " + reference + ") has no matching sell order.", "high"); return new Response("no matching order", { status: 200 }); }
+  var order = JSON.parse(raw);
+  if (order.status !== "awaiting_deposit") return new Response("already handled", { status: 200 });   // idempotent: webhooks can be redelivered
+
+  if (data.status === "expired") {
+    order.status = "expired";
+    await env.ORDERS.put(sellKey(order.id), JSON.stringify(order), { expirationTtl: 60 * 60 * 24 });
+    return new Response("ok", { status: 200 });
+  }
+  if (data.status === "underpaid" || data.status === "held") {
+    order.status = "awaiting_manual_payout";
+    await env.ORDERS.put(sellKey(order.id), JSON.stringify(order), { expirationTtl: 60 * 60 * 24 });
+    await alert(env, "Partial/held deposit for " + order.id, "Collection " + data.id + " came back '" + data.status + "' — review in the Morapay dashboard and sort out by hand.", "urgent");
+    return new Response("ok", { status: 200 });
+  }
+  if (data.status !== "paid") return new Response("ignored", { status: 200 });   // still pending
+
+  if (isSellExpired(order)) {
+    order.status = "awaiting_manual_payout";
+    await env.ORDERS.put(sellKey(order.id), JSON.stringify(order), { expirationTtl: 60 * 60 * 24 });
+    await alert(env, "Late deposit on expired sell order", order.id + " deposited after its payout quote expired. Review the rate and pay out manually.", "high");
+    return new Response("ok", { status: 200 });
+  }
+
+  var netAmount = parseFloat(data.net_amount || data.received_amount || (data.amount && data.amount.amount));
+  try {
+    if (!isFinite(netAmount) || netAmount <= 0) throw new Error("no usable net amount on the collection");
+    var quote = await createQuote(env, "sell", netAmount.toFixed(6), order.coin.toUpperCase(), order.fiat);
+    var sell = await createSell(env, quote.quote_id, order.id + "-sell");
+    if (sell.status !== "succeeded") throw new Error("Morapay sell created but not yet confirmed (status: " + sell.status + ")");
+
+    // Field names inside `details` are inferred, not confirmed — see morapay.js's createRecipient comment.
+    var recipientType, recipientDetails;
+    if (order.payoutMethod === "bank") {
+      recipientType = "bank";
+      recipientDetails = { account_number: order.payoutDetails.accountNumber, bank_code: order.payoutDetails.bankCode };
+    } else {
+      recipientType = "momo";
+      recipientDetails = { phone_number: order.payoutDetails.phoneNumber, network_provider: order.payoutDetails.carrier };
+    }
+    var recipient = await createRecipient(env, recipientType, order.fiat, recipientDetails, order.id + "-recipient");
+    var payout = await createPayout(env, order.payoutFiatAmount.toFixed(2), order.fiat, recipient.id, order.id, order.id + "-payout");
+    if (payout.status === "failed") throw new Error("Morapay payout failed (status: " + payout.status + ")");
+
+    order.status = "paid_out"; order.payoutTxid = payout.id;
+    await alert(env, "Paid out " + order.id, "Sold " + order.coinAmt + " " + order.coin.toUpperCase() + " and paid " + order.fiat + " " + order.payoutFiatAmount + " via " + order.payoutMethod + ". No action needed.", "default");
+  } catch (e) {
+    order.status = "awaiting_manual_payout";
+    await alert(env, "Sell/payout failed for " + order.id, "Deposit confirmed (collection " + data.id + ", it's safely in your Morapay balance) but selling or paying out failed: " + e.message + ". Pay " + order.fiat + " " + order.payoutFiatAmount + " to " + JSON.stringify(order.payoutDetails) + " (" + order.payoutMethod + ") by hand.", "urgent");
+  }
+  await env.ORDERS.put(sellKey(order.id), JSON.stringify(order), { expirationTtl: 60 * 60 * 24 });
+  return new Response("ok", { status: 200 });
+}
+
 /* Attempts the hybrid-margin buy: Uptrade's own Morapay balance funds a buy for costFiatAmount
    (less than what the customer paid), sending the coin to the customer's wallet. Omits
    payment_method/phone_number on purpose — see morapay.js's createBuy comment for why, and why
@@ -549,6 +803,12 @@ async function handleMorapayWebhook(req, env) {
   }
   var event;
   try { event = JSON.parse(rawBody); } catch (e) { return new Response("bad json", { status: 400 }); }
+  // Crypto-collection events (the sell side's deposit confirmation) are a different resource
+  // entirely from a Checkout/transaction completing — route on the documented `type` field
+  // (confirmed from docs.morapay.io/developer-tools/webhooks.md) rather than guessing from shape.
+  if (event && typeof event.type === "string" && event.type.indexOf("crypto_collection.") === 0) {
+    return handleCryptoCollectionEvent(event.data, env);
+  }
   var data = event && event.data || {};
   var reference = data.merchantReference || data.reference;
   // Only act on a terminal, successful checkout state. The exact event `type` string for a
@@ -730,6 +990,9 @@ export default {
     if (req.method === "POST" && url.pathname === "/order") return handleCreateOrder(req, env);
     var m = url.pathname.match(/^\/order\/([A-Za-z0-9-]+)$/);
     if (req.method === "GET" && m) return handleGetOrder(m[1], env);
+    if (req.method === "POST" && url.pathname === "/sell-order") return handleCreateSellOrder(req, env);
+    var sm = url.pathname.match(/^\/sell-order\/([A-Za-z0-9-]+)$/);
+    if (req.method === "GET" && sm) return handleGetSellOrder(sm[1], env);
     if (req.method === "POST" && url.pathname === "/webhook/morapay") return handleMorapayWebhook(req, env);
     if (req.method === "POST" && url.pathname === "/kyc/start") return handleKycStart(req, env);
     var kycM = url.pathname.match(/^\/kyc\/([A-Za-z0-9_]+)$/);

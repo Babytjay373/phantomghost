@@ -26,7 +26,7 @@ var env = {
 };
 var ctx = { waitUntil: function () {} };
 
-var checkouts = {}, buyBehavior = "succeed", kycStatus = "pending";   // tests flip these to exercise different paths
+var checkouts = {}, buyBehavior = "succeed", kycStatus = "pending", sellBehavior = "succeed", payoutBehavior = "succeed";   // tests flip these to exercise different paths
 globalThis.fetch = async function (url, opt) {
   var u = String(url);
   if (u.includes("/market/tickers")) return { ok: true, json: async () => ({ result: { list: [{ lastPrice: "97000" }] } }) };
@@ -42,12 +42,30 @@ globalThis.fetch = async function (url, opt) {
     return { ok: true, json: async () => ({ data: { session_id: id, session_secret: "cs_" + id, status: "OPEN" }, meta: { request_id: "req_1" } }) };
   }
   if (u.endsWith("/v2/quotes")) {
-    return { ok: true, json: async () => ({ data: { quote_id: "qte_test1", direction: "buy", pay: JSON.parse(opt.body).pay, receive: { amount: "1.00", currency: "USDT" }, rate: "1" }, meta: { request_id: "req_2" } }) };
+    var qBody = JSON.parse(opt.body);
+    var recv = qBody.direction === "sell" ? { amount: "1400.00", currency: qBody.receive_currency } : { amount: "1.00", currency: "USDT" };
+    return { ok: true, json: async () => ({ data: { quote_id: "qte_test1", direction: qBody.direction, pay: qBody.pay, receive: recv, rate: "1" }, meta: { request_id: "req_2" } }) };
   }
   if (u.endsWith("/v2/buys")) {
     if (buyBehavior === "network_error") throw new Error("network down");
     if (buyBehavior === "pending") return { ok: true, json: async () => ({ data: { id: "buy_1", status: "pending", direction: "buy", reference: "r", provider: "p", pay: { amount: "1", currency: "GHS" }, receive: { amount: "1", currency: "USDT" } }, meta: { request_id: "req_3" } }) };
     return { ok: true, json: async () => ({ data: { id: "buy_ok_1", status: "succeeded", direction: "buy", reference: "r", provider: "p", pay: { amount: "1", currency: "GHS" }, receive: { amount: "1", currency: "USDT" } }, meta: { request_id: "req_3" } }) };
+  }
+  if (u.endsWith("/v2/crypto-collections")) {
+    var ccId = "cc_" + Math.random().toString(36).slice(2);
+    return { ok: true, json: async () => ({ data: { id: ccId, status: "pending", network: "ETHEREUM", amount: JSON.parse(opt.body).amount, deposit: { address: "0xDEPOSITADDR", amount: JSON.parse(opt.body).amount.amount, token_address: "0xTOKEN" }, reference: JSON.parse(opt.body).reference }, meta: { request_id: "req_cc" } }) };
+  }
+  if (u.endsWith("/v2/sells")) {
+    if (sellBehavior === "network_error") throw new Error("network down");
+    return { ok: true, json: async () => ({ data: { id: "sell_ok_1", status: "succeeded", direction: "sell", reference: "r", pay: { amount: "1400", currency: "USDT" }, receive: { amount: "1393", currency: "GHS" } }, meta: { request_id: "req_sell" } }) };
+  }
+  if (u.endsWith("/v2/recipients")) {
+    return { ok: true, json: async () => ({ data: { id: "rcp_test1", type: JSON.parse(opt.body).type, currency: JSON.parse(opt.body).currency, is_primary: false }, meta: { request_id: "req_rcp" } }) };
+  }
+  if (u.endsWith("/v2/payouts")) {
+    if (payoutBehavior === "network_error") throw new Error("network down");
+    var payStatus = payoutBehavior === "failed" ? "failed" : "pending";
+    return { ok: true, json: async () => ({ data: { id: "pay_test1", status: payStatus, payout: JSON.parse(opt.body).payout, recipient_id: JSON.parse(opt.body).recipient_id }, meta: { request_id: "req_pay" } }) };
   }
   if (u.endsWith("/v2/kyc")) return { ok: true, json: async () => ({ data: { status: kycStatus, redirect_url: "https://kyc.morapay.test/session/x" }, meta: { request_id: "req_kyc" } }) };
   if (u.includes("/v2/kyc/")) return { ok: true, json: async () => ({ data: { status: kycStatus, redirect_url: null }, meta: { request_id: "req_kyc2" } }) };
@@ -245,6 +263,73 @@ var bcWallet = "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq";
   kycStatus = "approved";
 
   console.log("keep (plain and with an instant convert) passed");
+}
+
+/* ── sell: deposit crypto, get paid out to bank or mobile money ── */
+function cryptoCollectionWebhookBody(collectionId, reference, status, overrides) {
+  var data = Object.assign({ id: collectionId, status: status, reference: reference, amount: { amount: "100", currency: "USDT" }, received_amount: status === "paid" ? "100" : "0", net_amount: status === "paid" ? "99.5" : null, fee: status === "paid" ? { amount: "0.5", currency: "USDT" } : null }, overrides || {});
+  return JSON.stringify({ id: "evt_cc_1", type: "crypto_collection." + status, created: new Date().toISOString(), data: data });
+}
+{
+  // create: bank payout
+  var sellRes = await worker.fetch(req("POST", "/sell-order", JSON.stringify({ coin: "usdt", coinAmt: "100", payoutMethod: "bank", accountNumber: "0123456789", bankCode: "GH-GCB", contact: "a@b.com" })), env, ctx);
+  assert.equal(sellRes.status, 200);
+  var sellOrder = await sellRes.json();
+  assert.ok(sellOrder.id && sellOrder.depositAddress, "a sell order must return a deposit address for the customer to send crypto to");
+  assert.equal(sellOrder.status, "awaiting_deposit");
+  assert.ok(sellOrder.payoutFiatAmount > 0 && sellOrder.payoutFiatAmount < 100 * 14.62, "the quoted payout must be less than the unmarked reference value of the deposit");
+
+  var getSell1 = await worker.fetch(req("GET", "/sell-order/" + sellOrder.id), env, ctx);
+  assert.equal((await getSell1.json()).status, "awaiting_deposit");
+
+  // webhook: deposit confirmed -> sold and paid out, end to end
+  var ccBody = cryptoCollectionWebhookBody("cc_1", sellOrder.id, "paid");
+  var ccWh = await worker.fetch(req("POST", "/webhook/morapay", ccBody, { "morapay-signature": sign(ccBody) }), env, ctx);
+  assert.equal(ccWh.status, 200);
+  var sellCheck = await (await worker.fetch(req("GET", "/sell-order/" + sellOrder.id), env, ctx)).json();
+  assert.equal(sellCheck.status, "paid_out", "a successful deposit must sell and pay out automatically");
+  assert.ok(sellCheck.payoutTxid);
+
+  // redelivery is idempotent
+  var ccWh2 = await worker.fetch(req("POST", "/webhook/morapay", ccBody, { "morapay-signature": sign(ccBody) }), env, ctx);
+  assert.equal(ccWh2.status, 200);
+  var sellCheckAfterRedelivery = await (await worker.fetch(req("GET", "/sell-order/" + sellOrder.id), env, ctx)).json();
+  assert.equal(sellCheckAfterRedelivery.payoutTxid, sellCheck.payoutTxid, "a redelivered crypto_collection webhook must not re-trigger a second sell/payout");
+
+  // create: mobile money payout (Telecel), and a failed sell must fall back to manual, not lose the deposit
+  var sellRes2 = await worker.fetch(req("POST", "/sell-order", JSON.stringify({ coin: "usdt", coinAmt: "100", payoutMethod: "momo", phoneNumber: "0591357176", carrier: "telecel", contact: "a@b.com" })), env, ctx);
+  var sellOrder2 = await sellRes2.json();
+  sellBehavior = "network_error";
+  var ccBody2 = cryptoCollectionWebhookBody("cc_2", sellOrder2.id, "paid");
+  var ccWh2b = await worker.fetch(req("POST", "/webhook/morapay", ccBody2, { "morapay-signature": sign(ccBody2) }), env, ctx);
+  assert.equal(ccWh2b.status, 200, "the webhook call itself must still succeed even when the sell fails");
+  var sellCheck2 = await (await worker.fetch(req("GET", "/sell-order/" + sellOrder2.id), env, ctx)).json();
+  assert.equal(sellCheck2.status, "awaiting_manual_payout", "a failed sell must fall back to manual — the deposit is already safe in Uptrade's balance either way");
+  sellBehavior = "succeed";
+
+  // a failed payout (after a successful sell) must also fall back to manual, not report paid_out
+  var sellRes3 = await worker.fetch(req("POST", "/sell-order", JSON.stringify({ coin: "usdt", coinAmt: "100", payoutMethod: "momo", phoneNumber: "0591357176", carrier: "mtn", contact: "a@b.com" })), env, ctx);
+  var sellOrder3 = await sellRes3.json();
+  payoutBehavior = "failed";
+  var ccBody3 = cryptoCollectionWebhookBody("cc_3", sellOrder3.id, "paid");
+  await worker.fetch(req("POST", "/webhook/morapay", ccBody3, { "morapay-signature": sign(ccBody3) }), env, ctx);
+  var sellCheck3 = await (await worker.fetch(req("GET", "/sell-order/" + sellOrder3.id), env, ctx)).json();
+  assert.equal(sellCheck3.status, "awaiting_manual_payout", "a failed payout must not be reported as paid_out");
+  payoutBehavior = "succeed";
+
+  // underpaid/held deposits need a human, not an automatic guess
+  var sellRes4 = await worker.fetch(req("POST", "/sell-order", JSON.stringify({ coin: "usdt", coinAmt: "100", payoutMethod: "bank", accountNumber: "0123456789", bankCode: "GH-GCB", contact: "a@b.com" })), env, ctx);
+  var sellOrder4 = await sellRes4.json();
+  var ccBody4 = cryptoCollectionWebhookBody("cc_4", sellOrder4.id, "underpaid");
+  await worker.fetch(req("POST", "/webhook/morapay", ccBody4, { "morapay-signature": sign(ccBody4) }), env, ctx);
+  var sellCheck4 = await (await worker.fetch(req("GET", "/sell-order/" + sellOrder4.id), env, ctx)).json();
+  assert.equal(sellCheck4.status, "awaiting_manual_payout", "an underpaid deposit must wait for manual review, never guess a partial payout");
+
+  // BTC can't be sold yet — Morapay's collections only confirm USDC/USDT deposit support
+  var btcSellRes = await worker.fetch(req("POST", "/sell-order", JSON.stringify({ coin: "btc", coinAmt: "0.01", payoutMethod: "bank", accountNumber: "1", bankCode: "GH-GCB", contact: "a@b.com" })), env, ctx);
+  assert.equal(btcSellRes.status, 400, "BTC isn't sellable yet");
+
+  console.log("sell (bank + momo payout, success, redelivery, failed sell, failed payout, underpaid) passed");
 }
 
 /* ── rejections: bad coin, LTC no longer orderable, unknown route ── */

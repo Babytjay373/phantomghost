@@ -6,6 +6,7 @@ Jobs, in one Worker:
 3. The buy page and `order.html` call **Morapay's public API directly from the browser** (using a short-lived `session_secret`, never your API keys) to actually collect the Mobile Money payment.
 4. **`POST /webhook/morapay`** — Morapay tells this the moment that Checkout completes. A **kept** order is credited straight to the custodial balance, instantly, with no Morapay call. A **sent** order, at or under `AUTO_CAP_USD` in USDT or BTC (whichever coin actually ships), fires a second, smaller Morapay buy — funded from Uptrade's own Morapay balance — to actually send the coin; above the cap, on any other coin, or if anything fails, it alerts you and waits for you to send it by hand.
 5. **`POST /kyc/start`**, **`GET /kyc/:accountKey`**, **`GET /balance/:accountKey`**, **`POST /balance/:accountKey/convert`**, **`POST /balance/:accountKey/withdraw`** — the custody feature's own routes, covered below. `account.html` is the front end for all five.
+6. **`POST /sell-order`** / **`GET /sell-order/:id`** — the sell side (`sell.html` is the front end): a customer deposits USDT to a one-time address, Morapay's `crypto_collection.*` webhook confirms it, and the Worker sells it and pays the customer out to their bank or mobile money (MTN, Telecel, AirtelTigo) — see "Sell crypto for cash" below for the full design and what's still unconfirmed.
 
 ## The hybrid-margin design, in full
 
@@ -92,12 +93,20 @@ URL you'd log or share.
 - ❓ **KYC country/fiat_code.** `startKycSession` hardcodes `country: "GH"` and defaults
   `fiat_code` to `env.FIAT` — fine while Uptrade only serves Ghana; revisit if that changes.
 
-## Planned (not built): sell crypto for cash, paid out to a bank or mobile money
+## Sell crypto for cash, paid out to a bank or mobile money
 
-Uptrade's pitch is buy *or* sell, cash↔any coin, paid out wherever the customer wants. Only the
-buy side exists today. This section plans the sell side against Morapay's **real, confirmed**
-API (found by reading their docs directly — `docs.morapay.io`, not guessed), so it's buildable
-without re-deriving the design later. Nothing here is built yet.
+Uptrade's pitch is buy *or* sell, cash↔any coin, paid out wherever the customer wants. This is
+the sell side: a customer deposits USDT to a one-time address, Uptrade sells it at Morapay's real
+rate and pays the customer a smaller, margin-adjusted amount to their bank or mobile money (MTN,
+Telecel, AirtelTigo). Built against Morapay's **real, confirmed** API (read directly from
+`docs.morapay.io`, not guessed) — the pieces below, plus the open questions after them, which
+still need a real answer before this touches a customer's actual deposit.
+
+**Files:** `sell.js` (pure quote-lock + validation, mirrors `orders.js`), new functions in
+`morapay.js` (`createCryptoCollection`, `createSell`, `createRecipient`, `createPayout`), and
+`index.js`'s `handleCreateSellOrder`, `handleGetSellOrder`, `handleCryptoCollectionEvent`.
+Front end: `sell.html`/`sell.js` (the sell form) and `sell-order.html`/`sell-order.js` (deposit
+address + status, mirroring `order.html`'s pattern).
 
 **The Morapay pieces, confirmed from their docs:**
 - `POST /v2/crypto-collections` — creates a one-time deposit address for the customer to send
@@ -123,42 +132,57 @@ without re-deriving the design later. Nothing here is built yet.
   TEST buy or sell itself is rejected with `403 auth.forbidden, issue: live_only`** — there is no
   way to test the full sell flow end-to-end without a LIVE key and a real small transaction.
 
-**The design, mirroring the buy side's hybrid margin exactly, just reversed:**
-1. Customer asks to sell $X of coin C, gives their own bank/mobile-money details.
-2. Uptrade locks a **customer-facing** sell quote off its own (Bybit-derived, margin-adjusted)
-   rate — this fixes how much fiat the customer will actually receive, same role `fiatAmount`
-   plays on the buy side, just smaller here since Uptrade is paying less than market for the coin.
-3. Uptrade creates a `crypto-collection` for the coin/amount and hands the customer the deposit
-   address. Customer sends the coin.
-4. `crypto_collection.completed` webhook fires → the crypto is now in Uptrade's own Morapay
-   balance.
-5. Uptrade gets its **own** quote (Morapay's real, unmarked rate) and calls `POST /v2/sells` with
-   *no destination fields* (same unconfirmed-but-intended pattern as `createBuy()`) so the
-   proceeds settle to Uptrade's own balance at the **real** rate — more fiat than what Uptrade
-   owes the customer.
-6. Uptrade pays the **customer** the smaller, margin-adjusted amount via `POST /v2/payouts` to a
-   `POST /v2/recipients` built from the customer's own bank/momo details. The gap between step 5's
-   real proceeds and step 6's payout is Uptrade's margin — same shape as the buy side, same place
-   it lives (inside Uptrade's own balance, never a step the customer sees twice).
+**The flow, mirroring the buy side's hybrid margin exactly, just reversed:**
+1. `POST /sell-order { coin: "usdt", coinAmt, payoutMethod: "bank"|"momo", ...payoutMethod's fields, contact }`
+   → locks a **customer-facing** payout amount off Uptrade's own (Bybit-derived) reference rate,
+   with the margin taken *off* instead of added on (the customer gets less than market, mirroring
+   the buy side's markup) — this fixes how much fiat the customer will actually receive, same role
+   `fiatAmount` plays on the buy side. Opens a `crypto-collection` deposit address and returns it.
+   Only USDT is sellable (see below for why BTC isn't).
+2. Customer sends the USDT to that address. Morapay's `crypto_collection.*` webhook fires on every
+   status change; `handleCryptoCollectionEvent` only acts on `"paid"` (ignores `pending`, routes
+   `underpaid`/`held` straight to manual review, marks `expired` as such).
+3. Once paid: Uptrade gets its **own** quote (Morapay's real, unmarked rate) and calls
+   `POST /v2/sells` with *no destination fields* (same unconfirmed-but-intended pattern as
+   `createBuy()`) so the proceeds settle to Uptrade's own balance at the **real** rate — more fiat
+   than what Uptrade owes the customer.
+4. Uptrade pays the **customer** the smaller, locked-at-step-1 amount via `POST /v2/payouts` to a
+   `POST /v2/recipients` built from the customer's own bank/momo details. The gap between step 3's
+   real proceeds and step 4's payout is Uptrade's margin — same shape as the buy side, same place
+   it lives (inside Uptrade's own balance, never a step the customer sees twice). Order status
+   becomes `paid_out`.
+5. Any failure at step 3 or 4 — the sell, the recipient, or the payout — falls back to
+   `awaiting_manual_payout` with an alert carrying everything needed to finish it by hand. The
+   crypto is already safely in Uptrade's own Morapay balance by the time any of this runs, so a
+   failure here can never lose the customer's deposit, only delay their payout.
 
-**What's unconfirmed or missing, before building this for real:**
+**What's unconfirmed, same spirit as the rest of this doc — test against TEST keys and a real
+deposit before trusting this with a customer's money:**
 - ❓ **Whether `POST /v2/sells` with no destination fields settles to Uptrade's own balance.**
   Same question as the buy side's `payment_method` omission — one answer from Morapay's team
-  would confirm both at once.
+  would confirm both at once. If it instead fails, every sell falls back to the manual-payout
+  alert above rather than guessing.
 - ❓ **Whether BTC (or USDT) can actually be sold for fiat at all.** The sell limits table in their
   docs only lists `USDC → GHS/NGN` — no BTC, and USDT isn't mentioned on the sell side even though
-  it's accepted on the *collection* (deposit) side. If BTC/USDT sells to fiat aren't supported
-  directly, a BTC-or-USDT-in order would need an extra swap-to-USDC step first (Morapay's OpenAPI
-  description mentions a `swaps` operation that hasn't been looked into yet) before it can be sold.
-  **Ask Morapay's team directly** — this is the one open question big enough to block the whole
-  sell side if the answer is "USDC only."
+  it's accepted on the *collection* (deposit) side. **This is why BTC selling isn't built at all**
+  (`sell.js`'s `SELL_COINS` only has `usdt`) rather than built against a guess. If USDT sells to
+  fiat aren't actually supported directly, every sell order will fail at step 3 and fall back to
+  manual review — never silently mis-sell. Ask Morapay's team directly; if the answer is
+  "USDC only," a BTC-or-USDT-in order would need an extra swap-to-USDC step first (their OpenAPI
+  mentions a `swaps` operation that hasn't been looked into yet).
+- ❓ **Which network actually carries a USDT collection.** The collection network enum is `BASE`,
+  `ETHEREUM`, `BNB`, `POLYGON`, `ARBITRUM`, `OPTIMISM`, `AVALANCHE` — none of their "live checkout
+  tokens" documentation calls out USDT on any of these specifically (USDT only appears there on
+  Solana, which isn't in the collection network enum at all). `createCryptoCollection` defaults to
+  `ETHEREUM` (USDT's original, most liquid chain) via `env.MORAPAY_SELL_NETWORK`, which can be
+  changed without a code deploy once the real answer is known. **Send yourself a tiny real test
+  deposit before trusting this.**
+- ❓ The exact field names inside `POST /v2/recipients`' `details` object (`account_number`/
+  `bank_code` for bank, `phone_number`/`network_provider` for mobile money) are inferred from the
+  plain fields `/v2/sells` itself accepts — `/v2/recipients`' own schema just says `details` is
+  "an object," no fixed shape documented.
 - ❓ Sell rails are `momo` (GHS) or `bank` (GHS or NGN) per their docs — no coverage outside
   Ghana/Nigeria confirmed yet, same footprint as buys.
-
-**What this would take to build**, once the open questions above are answered: a `sell.js` (quote
-lock + validation, mirroring `orders.js`), new routes (`POST /sell-order`, a webhook branch for
-`crypto_collection.completed` that triggers the payout step, `GET /sell-order/:id`), and a sell
-page mirroring the buy page's UX. Not started.
 
 ## Deploy
 
@@ -190,14 +214,16 @@ reporting a send that didn't actually happen.
 
 ## Tests
 
-`node rates.test.mjs`, `node orders.test.mjs`, `node morapay.test.mjs`, `node ledger.test.mjs`,
-`node kyc.test.mjs`, `node index.test.mjs` — the first five are pure logic with no network;
-`index.test.mjs` is a full integration test of the Worker's routes against a fake KV store and a
-mocked Morapay/Bybit network, covering the happy path, a forged webhook signature, over-the-cap
-orders, a failed auto-send, a `pending` (not yet `succeeded`) buy, webhook redelivery, a full
-KYC → convert flow for a **sent** order (under the cap, over the cap, and a failed auto-send), and
-a full **keep** flow (plain, and with an instant convert, plus the KYC gate). Run all six any time
-you change this folder.
+`node rates.test.mjs`, `node orders.test.mjs`, `node sell.test.mjs`, `node morapay.test.mjs`,
+`node ledger.test.mjs`, `node kyc.test.mjs`, `node index.test.mjs` — the first six are pure logic
+with no network; `index.test.mjs` is a full integration test of the Worker's routes against a
+fake KV store and a mocked Morapay/Bybit network, covering the happy path, a forged webhook
+signature, over-the-cap orders, a failed auto-send, a `pending` (not yet `succeeded`) buy, webhook
+redelivery, a full KYC → convert flow for a **sent** order (under the cap, over the cap, and a
+failed auto-send), a full **keep** flow (plain, and with an instant convert, plus the KYC gate),
+and the full **sell** flow (bank and mobile-money payout, a successful sell, idempotent webhook
+redelivery, a failed sell, a failed payout, and an underpaid deposit — all falling back to manual
+review rather than guessing). Run all seven any time you change this folder.
 
 ## The old payout-service folder
 
