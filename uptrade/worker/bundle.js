@@ -716,6 +716,10 @@ async function handleCreateOrder(req, env) {
     order.morapaySessionId = checkout.session_id;
     order.morapaySessionSecret = checkout.session_secret;
   } catch (e) {
+    // Morapay's own error messages are fixed catalog sentences, never secrets or stack traces
+    // (confirmed from their docs), so e.message is always safe to log and alert on.
+    console.error("createCheckout failed:", e.status, e.message, e.body);
+    await alert(env, "Checkout creation failed", "Morapay rejected opening a Checkout for a new order: " + e.message + (e.status ? " (HTTP " + e.status + ")" : ""), "urgent");
     return json({ error: "Could not open a payment session right now, try again shortly." }, 503, cors(env));
   }
 
@@ -767,6 +771,8 @@ async function handleCreateSellOrder(req, env) {
     order.depositAddress = collection.deposit && collection.deposit.address;
     order.depositAmount = (collection.deposit && collection.deposit.amount) || order.coinAmt;
   } catch (e) {
+    console.error("createCryptoCollection failed:", e.status, e.message, e.body);
+    await alert(env, "Deposit address creation failed", "Morapay rejected opening a deposit address for a new sell order: " + e.message + (e.status ? " (HTTP " + e.status + ")" : ""), "urgent");
     return json({ error: "Could not open a deposit address right now, try again shortly." }, 503, cors(env));
   }
 
@@ -990,6 +996,8 @@ async function handleKycStart(req, env) {
     await writeBalance(env, accountKey, balance);
     return json({ accountKey: accountKey, status: balance.kyc.status, redirectUrl: session.redirectUrl }, 200, cors(env));
   } catch (e) {
+    console.error("startKycSession failed:", e.status, e.message, e.body);
+    await alert(env, "KYC session creation failed", "Morapay rejected starting a KYC session: " + e.message + (e.status ? " (HTTP " + e.status + ")" : ""), "urgent");
     return json({ error: "Could not start KYC right now, try again shortly." }, 503, cors(env));
   }
 }
@@ -1005,6 +1013,8 @@ async function handleKycStatus(accountKey, env) {
     await writeBalance(env, accountKey, balance);
     return json({ accountKey: accountKey, status: session.status, redirectUrl: session.redirectUrl }, 200, cors(env));
   } catch (e) {
+    console.error("readKycSession failed:", e.status, e.message, e.body);
+    await alert(env, "KYC status check failed", "Morapay rejected checking a KYC session's status: " + e.message + (e.status ? " (HTTP " + e.status + ")" : ""), "high");
     return json({ error: "Could not check KYC status right now, try again shortly." }, 503, cors(env));
   }
 }
