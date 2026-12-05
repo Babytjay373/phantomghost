@@ -53,6 +53,11 @@ h1{font-size:23px;font-weight:600;letter-spacing:-.02em;margin-top:18px}
 .pay-form-wrap input:focus{border-color:var(--g)}
 .pay-form-wrap button{width:100%;margin-top:12px;padding:13px}
 .pay-form-wrap button:disabled{opacity:.6;cursor:default}
+.method-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:4px}
+.method-opt{display:flex;align-items:center;justify-content:center;gap:7px;border:1px solid var(--line2);border-radius:10px;padding:11px 10px;font-size:13.5px;cursor:pointer;transition:.15s}
+.method-opt:has(input:checked){border-color:var(--g);background:rgba(61,240,165,.07)}
+.method-opt input{width:auto;margin:0;accent-color:var(--g)}
+@media(max-width:420px){.method-row{grid-template-columns:1fr}}
 .txid{margin-top:16px;font-size:13px;word-break:break-all;color:var(--dim)}
 .txid a{color:var(--g)}
 .steps{margin-top:22px;display:flex;gap:6px}
@@ -89,9 +94,21 @@ h1{font-size:23px;font-weight:600;letter-spacing:-.02em;margin-top:18px}
     </div>
 
     <div class="pay-form-wrap" id="pay-form-wrap" hidden>
-      <form id="pay-form">
-        <label class="l" for="pay-phone">Mobile Money number</label>
-        <input id="pay-phone" inputmode="tel" placeholder="e.g. 0241234567" autocomplete="tel" required>
+      <form id="pay-form" novalidate>
+        <div class="method-row">
+          <label class="method-opt"><input type="radio" name="pay-method" value="mobile_money" id="method-momo" checked><span>Mobile Money</span></label>
+          <label class="method-opt"><input type="radio" name="pay-method" value="bank_transfer" id="method-bank"><span>Bank</span></label>
+        </div>
+        <div id="momo-fields">
+          <label class="l" for="pay-phone">Mobile Money number</label>
+          <input id="pay-phone" inputmode="tel" placeholder="e.g. 0241234567" autocomplete="tel">
+          <p class="hint" style="margin-top:7px">MTN, Telecel or AirtelTigo — we detect the network from your number.</p>
+        </div>
+        <div id="bank-fields" hidden>
+          <label class="l" for="pay-email">Email</label>
+          <input id="pay-email" type="email" placeholder="you@example.com" autocomplete="email">
+          <p class="hint" style="margin-top:7px">You'll be taken to your bank to complete payment, then brought back here.</p>
+        </div>
         <button class="btn btn-g" id="pay-go" type="submit">Pay with Mobile Money</button>
         <p class="hint" id="pay-hint"></p>
         <p class="err" id="pay-err"></p>

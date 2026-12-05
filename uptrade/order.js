@@ -130,26 +130,55 @@
 
   /* ── pay now: talks directly to Morapay's public API with the checkout session_secret.
      This never touches Uptrade's own API keys — session_secret is a short-lived, scoped
-     credential meant to be used from the browser, per Morapay's own docs. ── */
-  function payNow(phone) {
-    var o = currentOrder, btn = $("#pay-go"), err = $("#pay-err");
+     credential meant to be used from the browser, per Morapay's own docs.
+
+     Field names here are taken from Morapay's own published schema for this endpoint
+     (docs.morapay.io/api-reference/public/start-checkout-payment): method is one of
+     "card" | "mobile_money" | "bank_transfer", and the phone field is literally named
+     `phone` — NOT `phone_number`, which this code used to send. That extra/misnamed field
+     would get rejected outright, since Morapay's schema has additionalProperties:false. ── */
+  function methodChoice() { return $("#method-bank").checked ? "bank_transfer" : "mobile_money"; }
+  function renderMethodFields() {
+    var bank = methodChoice() === "bank_transfer";
+    $("#momo-fields").hidden = bank; $("#bank-fields").hidden = !bank;
+    $("#pay-go").textContent = bank ? "Pay by Bank" : "Pay with Mobile Money";
+  }
+  document.querySelectorAll('input[name="pay-method"]').forEach(function (r) { r.addEventListener("change", renderMethodFields); });
+
+  function payNow() {
+    var o = currentOrder, btn = $("#pay-go"), err = $("#pay-err"), method = methodChoice();
     err.textContent = "";
     if (!o) return;
-    if (!/^\+?[0-9]{9,15}$/.test(phone.replace(/\s+/g, ""))) { err.textContent = "Enter a valid phone number, with country code."; return; }
-    btn.disabled = true; btn.textContent = "Sending prompt…";
+    var body = { method: method, session_secret: o.morapaySessionSecret };
+    if (method === "mobile_money") {
+      var phone = $("#pay-phone").value.trim();
+      if (!/^\+?[0-9]{9,15}$/.test(phone.replace(/\s+/g, ""))) { err.textContent = "Enter a valid phone number, with country code."; return; }
+      body.phone = phone;
+    } else {
+      var email = $("#pay-email").value.trim();
+      if (!/^\S+@\S+\.\S+$/.test(email)) { err.textContent = "Enter a valid email."; return; }
+      body.email = email;
+    }
+    btn.disabled = true; btn.textContent = method === "mobile_money" ? "Sending prompt…" : "Opening bank payment…";
     var idem = o.id + "-pay-" + Date.now();
     fetch(MORAPAY_API + "/v2/public/checkouts/" + encodeURIComponent(o.morapaySessionId) + "/pay", {
       method: "POST",
       headers: { "Content-Type": "application/json", "Idempotency-Key": idem },
-      body: JSON.stringify({ method: "mobile_money", phone_number: phone, session_secret: o.morapaySessionSecret })
+      body: JSON.stringify(body)
     })
       .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, body: j }; }); })
       .then(function (res) {
         if (!res.ok || !res.body || !res.body.data) throw new Error((res.body && res.body.error && res.body.error.message) || "Could not start the payment.");
         var payment = res.body.data;
+        if (payment.redirect_url) {
+          // Bank/card rails are redirect-based: send the customer to Morapay's hosted page,
+          // they come back here (same order reference) once it's done.
+          window.location.href = payment.redirect_url;
+          return;
+        }
         btn.textContent = "Check your phone…";
         err.textContent = "";
-        $("#pay-hint").textContent = "Approve the Mobile Money prompt on " + phone + ". This page updates automatically once it's confirmed.";
+        $("#pay-hint").textContent = "Approve the Mobile Money prompt on " + body.phone + ". This page updates automatically once it's confirmed.";
         // Async rails (mobile money) need an explicit confirm call before Morapay finalizes the payment.
         return fetch(MORAPAY_API + "/v2/payments/" + encodeURIComponent(payment.id) + "/confirm", {
           method: "POST",
@@ -159,11 +188,12 @@
       })
       .then(function (r) { return r && r.json(); })
       .catch(function (e) {
-        btn.disabled = false; btn.textContent = "Pay with Mobile Money";
+        btn.disabled = false; btn.textContent = method === "mobile_money" ? "Pay with Mobile Money" : "Pay by Bank";
         err.textContent = e.message || "Something went wrong. You can try again.";
       });
   }
-  $("#pay-form").addEventListener("submit", function (e) { e.preventDefault(); payNow($("#pay-phone").value.trim()); });
+  $("#pay-form").addEventListener("submit", function (e) { e.preventDefault(); payNow(); });
+  renderMethodFields();
 
   $("#lookup").addEventListener("submit", function (e) { e.preventDefault(); start($("#oid").value); });
   $("#pb-copy").addEventListener("click", function () {
