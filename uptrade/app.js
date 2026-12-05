@@ -208,4 +208,38 @@
         emailWhatsappFallback(c, a, w, who, reach, conv, keep);
       });
   });
+
+  /* markets table — live global reference prices via CoinGecko's public API (no key needed).
+     These are reference prices only; the actual order rate always comes from CFG.ratesUrl above. */
+  var MKT_IDS = [
+    { id: "bitcoin", sym: "BTC", name: "Bitcoin", color: "#F7931A" },
+    { id: "ethereum", sym: "ETH", name: "Ethereum", color: "#627EEA" },
+    { id: "tether", sym: "USDT", name: "Tether", color: "#26A17B" },
+    { id: "solana", sym: "SOL", name: "Solana", color: "#9945FF" },
+    { id: "litecoin", sym: "LTC", name: "Litecoin", color: "#345D9D" }
+  ];
+  function loadMarkets() {
+    var table = $("#mkt-table");
+    if (!table) return;
+    var ids = MKT_IDS.map(function (c) { return c.id; }).join(",");
+    fetch("https://api.coingecko.com/api/v3/simple/price?ids=" + ids + "&vs_currencies=usd&include_24hr_change=true")
+      .then(function (r) { if (!r.ok) throw 0; return r.json(); })
+      .then(function (d) {
+        var rows = '<div class="mkt-row hd"><span>Asset</span><span class="mkt-px">Price (USD)</span><span class="mkt-chg">24h</span></div>';
+        MKT_IDS.forEach(function (c) {
+          var q = d[c.id];
+          if (!q) return;
+          var chg = q.usd_24h_change, up = chg >= 0;
+          rows += '<div class="mkt-row"><div class="mkt-name"><div class="mkt-ic" style="background:' + c.color + '">' + c.sym.slice(0, 2) + '</div><div><b>' + c.name + '</b><span>' + c.sym + '</span></div></div>' +
+            '<span class="mkt-px num">$' + q.usd.toLocaleString("en-US", { maximumFractionDigits: q.usd < 10 ? 4 : 2 }) + '</span>' +
+            '<span class="mkt-chg num ' + (up ? "up" : "down") + '">' + (up ? "▲" : "▼") + " " + Math.abs(chg).toFixed(2) + '%</span></div>';
+        });
+        table.innerHTML = rows;
+      })
+      .catch(function () {
+        table.innerHTML = '<div class="mkt-row hd"><span>Asset</span><span class="mkt-px">Price (USD)</span><span class="mkt-chg">24h</span></div><div class="mkt-row"><span>Live prices unavailable right now</span><span></span><span></span></div>';
+      });
+  }
+  loadMarkets();
+  setInterval(loadMarkets, 30000);
 })();

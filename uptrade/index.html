@@ -93,6 +93,19 @@ select.f{appearance:none;background-image:linear-gradient(45deg,transparent 50%,
 .p{padding:16px;border-left:1px solid var(--line);text-align:center}.p:first-child{border-left:none}
 .p b{font-size:12.5px;font-weight:600;color:var(--soft);display:block;text-transform:uppercase;letter-spacing:.04em}.p span{font-size:17px;font-weight:600;letter-spacing:-.02em}
 @media(max-width:560px){.p{padding:14px 6px}.p span{font-size:14.5px}}
+.mkt{margin-top:34px;border:1px solid var(--line2);border-radius:16px;overflow:hidden}
+.mkt-row{display:grid;grid-template-columns:1.4fr 1fr 1fr;align-items:center;padding:14px 20px;border-top:1px solid var(--line);font-size:14px}
+.mkt-row:first-child{border-top:none}
+.mkt-row.hd{background:var(--bg2);font-size:12px;color:var(--dim);font-weight:600;text-transform:uppercase;letter-spacing:.03em;padding-block:11px}
+.mkt-name{display:flex;align-items:center;gap:11px}
+.mkt-ic{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;color:#06110B;font-weight:700;font-size:11px;flex:none}
+.mkt-name b{display:block;font-size:14px;color:var(--tx)}
+.mkt-name span{font-size:12px;color:var(--dim)}
+.mkt-px{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.mkt-chg{text-align:right;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
+.mkt-chg.up{color:var(--g)}.mkt-chg.down{color:var(--red)}
+.mkt-src{font-size:12.5px;color:var(--dim);text-align:center;margin-top:12px}
+@media(max-width:560px){.mkt-row{grid-template-columns:1.6fr 1fr 1fr;padding:12px 14px;font-size:13px}}
 section{padding:72px 0}
 .eyebrow{font-size:13px;font-weight:600;color:var(--g);letter-spacing:.04em;margin-bottom:12px}
 h2{font-size:clamp(26px,3.6vw,36px);line-height:1.1;letter-spacing:-.04em;font-weight:600;max-width:20ch}
@@ -120,7 +133,7 @@ footer p{max-width:80ch;margin-top:10px}
   <a class="logo" href="#top"><i><svg viewBox="0 0 24 24"><path d="M6 8L16 8M13 5L16 8L13 11M18 16L8 16M11 13L8 16L11 19"/></svg></i>Uptrade</a>
   <button class="menu" id="menu" aria-label="Menu" aria-expanded="false">☰</button>
   <div class="links" id="links">
-    <a href="#how">How it works</a><a href="#faq">FAQ</a><a href="sell.html">Sell</a><a href="account.html">Convert</a><a href="order.html">Track order</a>
+    <a href="#how">How it works</a><a href="#markets">Markets</a><a href="#faq">FAQ</a><a href="sell.html">Sell</a><a href="account.html">Convert</a><a href="order.html">Track order</a>
     <a class="btn btn-g" href="#buy">Buy now</a>
   </div>
 </div></nav>
@@ -201,6 +214,16 @@ footer p{max-width:80ch;margin-top:10px}
 </div>
 
 <div class="prices" aria-label="Live prices"><div class="wrap" id="prices"></div></div>
+
+<section id="markets"><div class="wrap">
+  <p class="eyebrow">Markets</p><h2>Live crypto prices, in one place</h2>
+  <p style="color:var(--soft);max-width:60ch;margin-top:10px;font-size:15.5px">Global market prices in US dollars, refreshed every 30 seconds. These are reference prices — your order always locks in Uptrade's own buy rate, shown above.</p>
+  <div class="mkt" id="mkt-table">
+    <div class="mkt-row hd"><span>Asset</span><span class="mkt-px">Price (USD)</span><span class="mkt-chg">24h</span></div>
+    <div class="mkt-row"><span>Loading live prices…</span><span></span><span></span></div>
+  </div>
+  <p class="mkt-src">Source: CoinGecko public market data</p>
+</div></section>
 
 <section id="how"><div class="wrap">
   <p class="eyebrow">How it works</p><h2>From request to paid, in three steps</h2>
