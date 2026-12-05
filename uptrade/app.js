@@ -64,23 +64,6 @@
       html += '<div class="p"><b>' + r[1] + '</b><span class="num">' + (q ? fiat() + " " + f2(q.buy) : "—") + "</span></div>";
     });
     $("#prices").innerHTML = html;
-    renderRateCard();
-  }
-  function renderRateCard() {
-    var big = $("#rate-big"), sub = $("#rate-sub"), list = $("#rate-list");
-    if (!big) return;
-    var usdt = rates && rates.usdt;
-    if (!usdt) { big.textContent = "—"; sub.textContent = CFG.ratesUrl ? "Live rates unavailable right now" : "Live rates aren't connected yet"; if (list) list.innerHTML = ""; return; }
-    big.textContent = fiat() + " " + f2(usdt.buy);
-    sub.textContent = "per USDT · live rate";
-    if (list) {
-      var html = "";
-      [["USDT", rates.usdt], ["BTC", rates.btc]].forEach(function (pair) {
-        if (!pair[1]) return;
-        html += '<div class="rate-row"><span>' + pair[0] + '</span><b class="num">' + fiat() + " " + f2(pair[1].buy) + "</b></div>";
-      });
-      list.innerHTML = html;
-    }
   }
   function loadRates() {
     if (!CFG.ratesUrl) { renderTicker(); estimate(); return; }
