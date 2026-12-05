@@ -31,8 +31,10 @@ function roundCoin(coin, n) {
    the balance it names. */
 export function makeAccountKey() {
   var chars = "abcdefghijklmnopqrstuvwxyz0123456789";
+  var bytes = new Uint8Array(40);
+  crypto.getRandomValues(bytes);
   var out = "ak_";
-  for (var i = 0; i < 40; i++) out += chars[Math.floor(Math.random() * chars.length)];
+  for (var i = 0; i < 40; i++) out += chars[bytes[i] % chars.length];
   return out;
 }
 
