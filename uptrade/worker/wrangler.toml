@@ -23,7 +23,7 @@ ALERT_URL = "https://ntfy.sh/REPLACE-WITH-YOUR-OWN-SECRET-TOPIC-NAME"   # pick a
 # yourself instead of calling Bybit — useful for testing the order/payment/payout flow before
 # Bybit is wired up. You update these by hand whenever the real market moves; nothing here
 # watches the market for you. A real BYBIT_KEY always takes over automatically when you add one.
-# MANUAL_USDT_REF = "15.00"     # GHS per 1 USDT, before your margin
+MANUAL_USDT_REF = "13.00"     # GHS per 1 USDT, before your margin
 # MANUAL_BTC_REF = "1450000"    # GHS per 1 BTC, before your margin — leave unset to keep BTC manual-payout-only
 
 # Secrets (run once, never put these here):
