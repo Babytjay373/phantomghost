@@ -12,6 +12,7 @@
         curl -X POST "https://api.telegram.org/bot<TOKEN>/setWebhook" \
           -d "url=https://<your-worker>.workers.dev/webhook/telegram" \
           -d "secret_token=<the same TELEGRAM_WEBHOOK_SECRET>" */
+import { constantTimeEqual } from "./morapay.js";
 
 export function telegramApiUrl(env, method) {
   return "https://api.telegram.org/bot" + env.TELEGRAM_BOT_TOKEN + "/" + method;
@@ -27,13 +28,14 @@ export async function sendTelegramMessage(env, chatId, text) {
 
 /* Telegram sends this exact header on every webhook delivery once a secret_token was set on
    setWebhook — this is Telegram's own authenticity check, not something Uptrade invented
-   (see https://core.telegram.org/bots/api#setwebhook). Constant-time-ish via a length check
-   first is unnecessary here since there's no sub-byte timing concern worth it for a single
-   string-equality header compare, but a plain === is still fine: this just rejects obviously
-   wrong callers, same spirit as the Morapay webhook signature check elsewhere in this project. */
+   (see https://core.telegram.org/bots/api#setwebhook). Uses the same constant-time compare as
+   the Morapay webhook check, for consistency rather than because a single header compare is a
+   realistic timing-attack target. */
 export function verifyTelegramSecret(req, env) {
   if (!env.TELEGRAM_WEBHOOK_SECRET) return false;
-  return req.headers.get("x-telegram-bot-api-secret-token") === env.TELEGRAM_WEBHOOK_SECRET;
+  var provided = req.headers.get("x-telegram-bot-api-secret-token");
+  if (!provided) return false;
+  return constantTimeEqual(provided, env.TELEGRAM_WEBHOOK_SECRET);
 }
 
 /* Recognizes a buy (UPT-) or sell (UPS-) order reference anywhere in a message, case-insensitive

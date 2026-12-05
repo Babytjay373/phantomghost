@@ -27,11 +27,16 @@
   function setBtnLoading(btn, on) { btn.classList.toggle("loading", !!on); btn.disabled = !!on; }
   function setMsg(el, text, cls) { el.textContent = text || ""; el.className = "msg" + (cls ? " " + cls : ""); }
 
-  function api(method, path, body) {
+  /* authed: true sends the account key as "Authorization: Bearer <key>" instead of in the body/URL —
+     it's a bearer secret (it alone can read KYC status, read a balance, convert it, or withdraw real
+     money), and a URL ends up in logs in plain text the way a header normally doesn't. */
+  function api(method, path, body, authed) {
     if (!apiBase()) return Promise.reject(new Error("This page isn't connected to the order service yet (set apiBase or ratesUrl in config.js)."));
+    var headers = body ? { "Content-Type": "application/json" } : {};
+    if (authed) headers.Authorization = "Bearer " + getKey();
     return fetch(apiBase() + path, {
       method: method,
-      headers: body ? { "Content-Type": "application/json" } : {},
+      headers: headers,
       body: body ? JSON.stringify(body) : undefined
     }).then(function (r) {
       return r.json().catch(function () { return null; }).then(function (j) {
@@ -99,7 +104,7 @@
     var key = getKey();
     if (!key) { setKycUi("start"); hideWallet(); return; }
     setKycUi("checking");
-    api("GET", "/kyc/" + encodeURIComponent(key))
+    api("GET", "/kyc", undefined, true)
       .then(function (j) {
         if (j.status === "approved") { setKycUi("approved"); showWallet(); }
         else if (j.status === "declined") { setKycUi("declined"); hideWallet(); }
@@ -134,7 +139,7 @@
     var btn = e.currentTarget, key = getKey();
     if (!key) return;
     setBtnLoading(btn, true);
-    api("GET", "/kyc/" + encodeURIComponent(key))
+    api("GET", "/kyc", undefined, true)
       .then(function (j) {
         if (j.status === "approved") { setKycUi("approved"); setMsg($("#kyc-msg"), ""); showWallet(); }
         else if (j.status === "declined") { setKycUi("declined"); hideWallet(); }
@@ -154,7 +159,7 @@
     var key = getKey(); if (!key) return;
     $("#bal-usdt").className = "shimmer"; $("#bal-usdt").textContent = "";
     $("#bal-btc").className = "shimmer"; $("#bal-btc").textContent = "";
-    api("GET", "/balance/" + encodeURIComponent(key))
+    api("GET", "/balance", undefined, true)
       .then(function (j) {
         balance.usdt = Number(j.usdt) || 0; balance.btc = Number(j.btc) || 0;
         $("#bal-usdt").className = "num"; $("#bal-usdt").innerHTML = "<span>" + fmtAmt(balance.usdt, "usdt") + "</span>";
@@ -177,7 +182,7 @@
     setMsg($("#conv-msg"), "");
     if (!isFinite(amount) || amount <= 0) return setMsg($("#conv-msg"), "Enter an amount to convert.");
     setBtnLoading(btn, true);
-    api("POST", "/balance/" + encodeURIComponent(getKey()) + "/convert", { fromCoin: convFrom, toCoin: convTo, amount: amount })
+    api("POST", "/balance/convert", { fromCoin: convFrom, toCoin: convTo, amount: amount }, true)
       .then(function (j) {
         balance.usdt = Number(j.usdt) || 0; balance.btc = Number(j.btc) || 0;
         setMsg($("#conv-msg"), "Converted. You now have " + fmtAmt(balance[convTo], convTo) + " " + COIN_LABEL[convTo] + ".", "ok");
@@ -207,7 +212,7 @@
     if (!isFinite(qty) || qty <= 0) return setMsg($("#wd-msg"), "Enter an amount to withdraw.");
     if (!wallet || !WALLET_RE[coin].test(wallet)) return setMsg($("#wd-msg"), "Enter a valid " + COIN_LABEL[coin] + " address.");
     setBtnLoading(btn, true);
-    api("POST", "/balance/" + encodeURIComponent(getKey()) + "/withdraw", { coin: coin, qty: qty, wallet: wallet })
+    api("POST", "/balance/withdraw", { coin: coin, qty: qty, wallet: wallet }, true)
       .then(function (j) {
         $("#wd-success").hidden = false;
         $("#wd-success").innerHTML = "<b>Sent.</b> " + fmtAmt(qty, coin) + " " + COIN_LABEL[coin] + " is on its way to " + wallet + (j.txid ? "<br>Morapay reference: " + j.txid : "");

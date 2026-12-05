@@ -33,7 +33,32 @@ function balanceKey(accountKey) { return "bal:" + accountKey; }
 async function readBalance(env, accountKey) { return parseBalance(await env.ORDERS.get(balanceKey(accountKey))); }
 async function writeBalance(env, accountKey, balance) { await env.ORDERS.put(balanceKey(accountKey), JSON.stringify(balance)); }
 
-function cors(env) { return { "Access-Control-Allow-Origin": env.ALLOWED_ORIGIN || "*", "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type", "Vary": "Origin" }; }
+/* Pulls the account key out of "Authorization: Bearer <key>" — see the routing block below for why
+   this replaced putting the key in the URL. Trims so a stray space from a copy-paste doesn't turn
+   into "account key not found" instead of a clear 401. */
+function bearerKey(req) {
+  var h = req.headers.get("authorization") || "";
+  var m = h.match(/^Bearer\s+(.+)$/i);
+  return m ? m[1].trim() : "";
+}
+
+function cors(env) { return { "Access-Control-Allow-Origin": env.ALLOWED_ORIGIN || "*", "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type, Authorization", "Vary": "Origin" }; }
+
+/* Basic per-IP abuse throttle, backed by the same ORDERS KV namespace (a fixed-size window counter
+   under "rl:<bucket>:<ip>", expiring itself via expirationTtl — no separate KV binding needed).
+   KV reads/writes aren't atomic, so two requests landing in the same instant can both slip through
+   as the window resets; that's an acceptable gap for abuse mitigation, not a security boundary.
+   Exists specifically so GET /order/:id and GET /sell-order/:id (unauthenticated, return the
+   Morapay session secret and payment details) can't be scraped by brute-force ID guessing. */
+async function rateLimited(env, req, bucket, limit, windowSeconds) {
+  var ip = req.headers.get("cf-connecting-ip") || "unknown";
+  var key = "rl:" + bucket + ":" + ip;
+  var raw = await env.ORDERS.get(key);
+  var count = raw ? parseInt(raw, 10) || 0 : 0;
+  if (count >= limit) return true;
+  await env.ORDERS.put(key, String(count + 1), { expirationTtl: windowSeconds });
+  return false;
+}
 function json(data, status, headers) { return new Response(JSON.stringify(data), { status: status || 200, headers: Object.assign({ "Content-Type": "application/json" }, headers || {}) }); }
 
 async function handleRates(req, env, ctx) {
@@ -470,21 +495,44 @@ export default {
     if (req.method === "GET" && url.pathname === "/rates") return handleRates(req, env, ctx);
     if (req.method === "POST" && url.pathname === "/order") return handleCreateOrder(req, env);
     var m = url.pathname.match(/^\/order\/([A-Za-z0-9-]+)$/);
-    if (req.method === "GET" && m) return handleGetOrder(m[1], env);
+    if (req.method === "GET" && m) {
+      if (await rateLimited(env, req, "order", 30, 300)) return json({ error: "Too many requests, slow down and try again shortly." }, 429, cors(env));
+      return handleGetOrder(m[1], env);
+    }
     if (req.method === "POST" && url.pathname === "/sell-order") return handleCreateSellOrder(req, env);
     var sm = url.pathname.match(/^\/sell-order\/([A-Za-z0-9-]+)$/);
-    if (req.method === "GET" && sm) return handleGetSellOrder(sm[1], env);
+    if (req.method === "GET" && sm) {
+      if (await rateLimited(env, req, "sell-order", 30, 300)) return json({ error: "Too many requests, slow down and try again shortly." }, 429, cors(env));
+      return handleGetSellOrder(sm[1], env);
+    }
     if (req.method === "POST" && url.pathname === "/webhook/morapay") return handleMorapayWebhook(req, env);
     if (req.method === "POST" && url.pathname === "/webhook/telegram") return handleTelegramWebhook(req, env);
     if (req.method === "POST" && url.pathname === "/kyc/start") return handleKycStart(req, env);
-    var kycM = url.pathname.match(/^\/kyc\/([A-Za-z0-9_]+)$/);
-    if (req.method === "GET" && kycM) return handleKycStatus(kycM[1], env);
-    var balM = url.pathname.match(/^\/balance\/([A-Za-z0-9_]+)$/);
-    if (req.method === "GET" && balM) return handleGetBalance(balM[1], env);
-    var convM = url.pathname.match(/^\/balance\/([A-Za-z0-9_]+)\/convert$/);
-    if (req.method === "POST" && convM) return handleConvert(convM[1], req, env);
-    var wdM = url.pathname.match(/^\/balance\/([A-Za-z0-9_]+)\/withdraw$/);
-    if (req.method === "POST" && wdM) return handleWithdraw(wdM[1], req, env);
+    /* account-key routes: the key is a bearer credential (it alone authorizes reading KYC status,
+       reading a balance, converting it, and withdrawing real money), so it travels in the
+       Authorization header, never in the URL — a URL ends up in Cloudflare/access logs in plain
+       text, a header value normally doesn't. The old /kyc/:key and /balance/:key... path shape
+       is intentionally gone, not just deprecated, so a leaked old link can't still work. */
+    if (req.method === "GET" && url.pathname === "/kyc") {
+      var kycKey = bearerKey(req);
+      if (!kycKey) return json({ error: "Missing Authorization: Bearer <accountKey>." }, 401, cors(env));
+      return handleKycStatus(kycKey, env);
+    }
+    if (req.method === "GET" && url.pathname === "/balance") {
+      var balKey = bearerKey(req);
+      if (!balKey) return json({ error: "Missing Authorization: Bearer <accountKey>." }, 401, cors(env));
+      return handleGetBalance(balKey, env);
+    }
+    if (req.method === "POST" && url.pathname === "/balance/convert") {
+      var convKey = bearerKey(req);
+      if (!convKey) return json({ error: "Missing Authorization: Bearer <accountKey>." }, 401, cors(env));
+      return handleConvert(convKey, req, env);
+    }
+    if (req.method === "POST" && url.pathname === "/balance/withdraw") {
+      var wdKey = bearerKey(req);
+      if (!wdKey) return json({ error: "Missing Authorization: Bearer <accountKey>." }, 401, cors(env));
+      return handleWithdraw(wdKey, req, env);
+    }
     return json({ error: "Not found" }, 404, cors(env));
   }
 };

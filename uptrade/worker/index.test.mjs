@@ -191,7 +191,7 @@ var bcWallet = "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq";
   assert.equal(refused.status, 403, "convert orders must be gated on KYC approval, not just having an account key");
 
   kycStatus = "approved";
-  var statusRes = await worker.fetch(req("GET", "/kyc/" + accountKey), env, ctx);
+  var statusRes = await worker.fetch(req("GET", "/kyc", undefined, { authorization: "Bearer " + accountKey }), env, ctx);
   var statusBody = await statusRes.json();
   assert.equal(statusBody.status, "approved");
 
@@ -243,7 +243,7 @@ var bcWallet = "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq";
   assert.equal(keepCheck.status, "kept", "a kept order's own status reflects the credit, not sent/awaiting_manual_payout");
   assert.equal(keepCheck.deliveredCoin, "usdt", "no convertTo means the balance is credited in the bought coin");
 
-  var bal1 = await (await worker.fetch(req("GET", "/balance/" + accountKey), env, ctx)).json();
+  var bal1 = await (await worker.fetch(req("GET", "/balance", undefined, { authorization: "Bearer " + accountKey }), env, ctx)).json();
   assert.ok(bal1.usdt > 0, "the bought USDT must land in the custodial balance");
 
   // keep + convertTo: instant, margin-free credit of the OTHER coin — no Morapay buy involved at all
@@ -257,7 +257,7 @@ var bcWallet = "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq";
   assert.equal(keepConvCheck.deliveredCoin, "btc", "converting on keep credits the coin converted TO, not the one bought");
   assert.ok(keepConvCheck.deliveredQty > 0);
 
-  var bal2 = await (await worker.fetch(req("GET", "/balance/" + accountKey), env, ctx)).json();
+  var bal2 = await (await worker.fetch(req("GET", "/balance", undefined, { authorization: "Bearer " + accountKey }), env, ctx)).json();
   assert.ok(bal2.btc > 0, "the converted amount must land as BTC in the balance");
   assert.equal(bal2.usdt, bal1.usdt, "converting on keep must not touch the existing USDT balance");
 

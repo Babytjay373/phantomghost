@@ -116,12 +116,20 @@ export function getCheckout(env, id) { return call(env, "GET", "/v2/checkouts/" 
    Deliberately a DIFFERENT key derivation than signRequest() above: the webhook endpoint secret
    is used directly as the HMAC key here, per docs.morapay.io/developer-tools/webhooks.md, whereas
    request signing pre-hashes the API secret key first. Don't "simplify" these to match each other. ── */
+/* Shared by every webhook/secret check in this project (also used by telegram.js) so none of them
+   is tempted to drift back to a plain === , which short-circuits on the first differing byte and
+   leaks a (small but real) timing signal about how much of the secret a guess got right. */
+export function constantTimeEqual(a, b) {
+  a = String(a); b = String(b);
+  if (a.length !== b.length) return false;
+  var diff = 0;
+  for (var i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
 export async function verifyMorapayWebhook(rawBody, signatureHeader, secret) {
   if (!signatureHeader) return false;
   var provided = String(signatureHeader).replace(/^sha256=/i, "").trim();
   var expected = await hmacSha256HexWithRawKey(new TextEncoder().encode(secret), rawBody);
-  if (provided.length !== expected.length) return false;
-  var diff = 0;
-  for (var i = 0; i < provided.length; i++) diff |= provided.charCodeAt(i) ^ expected.charCodeAt(i);
-  return diff === 0;
+  return constantTimeEqual(provided, expected);
 }

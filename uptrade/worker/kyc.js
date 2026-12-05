@@ -12,8 +12,10 @@ import { call } from "./morapay.js";
 
 export function makeKycSessionId() {
   var chars = "abcdefghijklmnopqrstuvwxyz0123456789";
+  var bytes = new Uint8Array(20);
+  crypto.getRandomValues(bytes);
   var out = "kyc_";
-  for (var i = 0; i < 20; i++) out += chars[Math.floor(Math.random() * chars.length)];
+  for (var i = 0; i < 20; i++) out += chars[bytes[i] % chars.length];
   return out;
 }
 
