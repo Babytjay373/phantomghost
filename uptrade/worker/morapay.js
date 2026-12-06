@@ -33,12 +33,27 @@ export async function call(env, method, pathWithQuery, body, extraHeaders) {
   headers["Content-Type"] = "application/json";
   Object.assign(headers, extraHeaders || {});
   var res = await fetch((env.MORAPAY_BASE || "https://api.morapay.io") + pathWithQuery, { method: method, headers: headers, body: rawBody || undefined });
+  var rawResponseText = res.ok ? "" : await res.clone().text().catch(function () { return ""; });
   var json = await res.json().catch(function () { return null; });
   if (!res.ok || !json || json.error) {
-    var msg = (json && json.error && json.error.message) || ("Morapay " + method + " " + pathWithQuery + " failed with " + res.status);
+    var msg = errorMessage(json, res.status, method, pathWithQuery, rawResponseText);
     var err = new Error(msg); err.status = res.status; err.body = json; throw err;
   }
   return json.data;
+}
+
+/* Morapay's error shape isn't fully pinned down by their docs (object with .message, object with
+   only .code, a bare string, or no `error` key at all on a non-2xx with a different body shape) —
+   so this surfaces whatever's actually there instead of silently collapsing every case to the same
+   generic "failed with 401" sentence, which was hiding the real reason from us during testing. */
+function errorMessage(json, status, method, pathWithQuery, rawResponseText) {
+  var e = json && json.error;
+  var detail;
+  if (e && typeof e === "object") detail = e.message || e.code || JSON.stringify(e);
+  else if (typeof e === "string") detail = e;
+  else if (json) detail = JSON.stringify(json);
+  else if (rawResponseText) detail = rawResponseText.slice(0, 300);
+  return "Morapay " + method + " " + pathWithQuery + " failed with " + status + (detail ? ": " + detail : "");
 }
 
 /* ── ramp: pricing the customer sees is still Uptrade's own Bybit+margin rate (orders.js).
