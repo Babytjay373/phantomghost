@@ -130,6 +130,51 @@ h2{font-family:var(--disp);color:var(--navy);font-size:clamp(26px,3.6vw,36px);li
 footer{border-top:1px solid var(--line);padding:32px 0;color:var(--dim);font-size:12.5px}
 footer p{max-width:80ch;margin-top:10px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+
+.btn-sm{padding:9px 15px;font-size:13.5px;border-radius:9px}
+.btn:disabled{opacity:.6;cursor:default}
+#nav-signed-in{display:flex;align-items:center}
+#nav-signed-in[hidden]{display:none}
+.nav-avatar{width:34px;height:34px;border-radius:50%;border:none;cursor:pointer;background:linear-gradient(135deg,var(--v),var(--navy));color:#fff;font-weight:700;font-size:14px;display:grid;place-items:center}
+.acct-card{max-width:560px;background:var(--bg3);border:1px solid var(--line2);border-radius:20px;padding:28px;box-shadow:0 30px 70px -34px rgba(11,27,58,.25)}
+.acct-card.out{text-align:center;padding:38px 28px}
+.acct-card.out .ic{width:46px;height:46px;border-radius:12px;background:color-mix(in srgb,var(--v) 14%,transparent);display:grid;place-items:center;margin:0 auto 14px}
+.acct-card.out .ic svg{width:21px;height:21px;stroke:var(--v);stroke-width:1.8;fill:none}
+.acct-card.out h3{font-family:var(--disp);color:var(--navy);font-size:19px;margin-bottom:8px}
+.acct-card.out p{color:var(--soft);font-size:14.5px;max-width:42ch;margin:0 auto 20px}
+.acct-row{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.acct-who{display:flex;align-items:center;gap:12px}
+.avatar-lg{width:44px;height:44px;border-radius:50%;background:linear-gradient(135deg,var(--v),var(--navy));color:#fff;font-weight:700;font-size:16px;display:grid;place-items:center;flex:none}
+.acct-who b{display:block;font-size:14.5px}
+.acct-who span{font-size:12.5px;color:var(--dim)}
+.kyc-pill{font-size:11.5px;font-weight:600;border-radius:99px;padding:5px 11px;white-space:nowrap}
+.kyc-approved{background:rgba(22,163,74,.12);color:var(--g)}
+.kyc-pending,.kyc-in_review{background:rgba(242,180,65,.14);color:#B45309}
+.kyc-declined{background:rgba(220,38,38,.12);color:var(--red)}
+.kyc-none{background:var(--bg2);color:var(--dim)}
+.acct-bals{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:20px}
+.acct-bal{border:1px solid var(--line);background:var(--bg2);border-radius:12px;padding:14px 16px}
+.acct-bal b{display:block;font-size:11.5px;color:var(--dim);text-transform:uppercase;letter-spacing:.04em;font-weight:600}
+.acct-bal span{display:block;margin-top:6px;font-size:17px;font-weight:700;color:var(--navy)}
+.acct-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+.acct-hist{margin-top:18px;border-top:1px solid var(--line);padding-top:16px;font-size:13.5px;color:var(--soft)}
+
+.modal-ov{position:fixed;inset:0;background:rgba(11,19,38,.5);display:flex;align-items:center;justify-content:center;padding:20px;z-index:100}
+.modal-ov[hidden]{display:none}
+.modal{background:var(--bg3);border-radius:20px;padding:30px 28px;max-width:360px;width:100%;box-shadow:0 30px 70px -20px rgba(11,27,58,.4)}
+.modal h3{font-family:var(--disp);font-size:20px;margin:0 0 6px;color:var(--navy)}
+.modal p.sub{color:var(--soft);font-size:14px;margin:0 0 20px}
+.modal-tabs{display:inline-flex;gap:4px;background:var(--bg2);border:1px solid var(--line2);border-radius:11px;padding:4px;margin-bottom:20px;width:100%}
+.modal-tabs button{flex:1;font:inherit;font-weight:600;font-size:13.5px;border:none;background:transparent;color:var(--soft);padding:9px 14px;border-radius:8px;cursor:pointer}
+.modal-tabs button[aria-selected="true"]{background:var(--bg3);color:var(--navy);box-shadow:0 1px 3px rgba(11,27,58,.1)}
+.field{margin-bottom:14px}
+.field label{display:block;font-size:12.5px;color:var(--dim);margin-bottom:6px;font-weight:500}
+.modal .btn-g{width:100%;justify-content:center;margin-top:4px}
+.key-reveal{text-align:center}
+.key-reveal .warn{font-size:12.5px;color:#B45309;background:rgba(242,180,65,.1);border:1px solid rgba(242,180,65,.3);border-radius:10px;padding:10px 12px;margin-bottom:12px}
+.key-reveal code{display:block;background:var(--bg2);border:1px solid var(--line2);border-radius:10px;padding:12px;font-size:13px;word-break:break-all;margin-bottom:10px}
+.key-reveal .row{display:flex;gap:8px}
+.key-reveal .row .btn{flex:1}
 </style>
 </head>
 <body>
@@ -137,8 +182,9 @@ footer p{max-width:80ch;margin-top:10px}
   <a class="logo" href="#top"><i><svg viewBox="0 0 24 24"><path d="M6 8L16 8M13 5L16 8L13 11M18 16L8 16M11 13L8 16L11 19"/></svg></i>Uptrade</a>
   <button class="menu" id="menu" aria-label="Menu" aria-expanded="false">☰</button>
   <div class="links" id="links">
-    <a href="#how">How it works</a><a href="#markets">Markets</a><a href="#faq">FAQ</a><a href="sell.html">Sell</a><a href="account.html">Convert</a><a href="order.html">Track order</a>
-    <a class="btn btn-g" href="#buy">Buy now</a>
+    <a href="#how">How it works</a><a href="#markets">Markets</a><a href="#account">Account</a><a href="#faq">FAQ</a><a href="sell.html">Sell</a><a href="order.html">Track order</a>
+    <span id="nav-signed-out"><button class="btn btn-o btn-sm" id="nav-login" type="button">Log in</button> <button class="btn btn-g btn-sm" id="nav-signup" type="button">Get started</button></span>
+    <span id="nav-signed-in" hidden><button class="nav-avatar" id="nav-avatar-btn" type="button" aria-label="My account"><span id="nav-avatar"></span></button></span>
   </div>
 </div></nav>
 
@@ -147,7 +193,7 @@ footer p{max-width:80ch;margin-top:10px}
   <p class="pill"><i></i>USDT &middot; Bitcoin</p>
   <h1>Buy crypto, <span>straight to your wallet.</span></h1>
   <p class="lede">USDT and Bitcoin, from $3 to $1,000 an order. See the live rate, send your details, and we confirm your quote before anything moves.</p>
-  <div class="trust"><span>No account needed</span><span>Quote confirmed before you pay</span><span>We never ask for your seed phrase</span></div>
+  <div class="trust"><span>Buying needs no account</span><span>Quote confirmed before you pay</span><span>We never ask for your seed phrase</span></div>
   <div class="cta-row">
     <a class="btn btn-g" href="#buy">Buy now</a>
     <a class="btn btn-o" href="#how">See how it works</a>
@@ -229,6 +275,40 @@ footer p{max-width:80ch;margin-top:10px}
   <p class="mkt-src">Source: CoinGecko public market data</p>
 </div></section>
 
+<section id="account"><div class="wrap">
+  <p class="eyebrow">Account</p><h2>Sign up to save your balance and verification</h2>
+  <p style="color:var(--soft);max-width:60ch;margin-top:10px;font-size:15.5px">Optional — buying never requires it. An account just means an account key, a saved balance if you choose "Keep in my Uptrade balance," and your verification status, all in one place next time.</p>
+
+  <div style="margin-top:28px">
+    <div class="acct-card out" id="acct-signed-out">
+      <div class="ic"><svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2M11 3a4 4 0 110 8 4 4 0 010-8zM22 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/></svg></div>
+      <h3>Create your free Uptrade account</h3>
+      <p>Get an account key in seconds. No password — just an email to start, and a key you save to come back to.</p>
+      <button class="btn btn-g" id="acct-cta-signup" type="button">Create account</button>
+      <p style="margin-top:14px;font-size:13px"><a href="#" id="acct-cta-login" style="border-bottom:1px dashed var(--line2)">Already have an account key? Log in</a></p>
+    </div>
+
+    <div class="acct-card" id="acct-signed-in" hidden>
+      <div class="acct-row">
+        <div class="acct-who">
+          <div class="avatar-lg" id="acct-avatar"></div>
+          <div><b id="acct-email">Signed in</b><span id="acct-kyc-badge" class="kyc-pill kyc-none">Not verified</span></div>
+        </div>
+        <button class="btn btn-o btn-sm" id="acct-signout" type="button">Sign out</button>
+      </div>
+      <div class="acct-bals">
+        <div class="acct-bal"><b>USDT balance</b><span id="acct-bal-usdt">…</span></div>
+        <div class="acct-bal"><b>BTC balance</b><span id="acct-bal-btc">…</span></div>
+      </div>
+      <div class="acct-actions">
+        <button class="btn btn-o btn-sm" id="acct-bal-refresh" type="button">Refresh</button>
+        <a class="btn btn-o btn-sm" href="account.html">Verify, convert &amp; withdraw →</a>
+      </div>
+      <p class="acct-hist">Your completed orders will show up here once you've made one. <a href="order.html" style="border-bottom:1px dashed var(--line2)">Track an order →</a></p>
+    </div>
+  </div>
+</div></section>
+
 <section id="how"><div class="wrap">
   <p class="eyebrow">How it works</p><h2>From request to paid, in three steps</h2>
   <div class="steps">
@@ -248,7 +328,7 @@ footer p{max-width:80ch;margin-top:10px}
     <details><summary>What's the smallest and largest order?</summary><p>$3 minimum, $1,000 maximum per order.</p></details>
     <details><summary>Is the rate on the page final?</summary><p>The rate updates live from the market. Your final rate is the quote we confirm with you before you pay.</p></details>
     <details><summary>Which coins can I buy?</summary><p>USDT and Bitcoin. We confirm the exact USDT network with you after payment.</p></details>
-    <details><summary>Do I need an account?</summary><p>No. Send a request and we continue in email or WhatsApp.</p></details>
+    <details><summary>Do I need an account?</summary><p>No — you can buy without one and we continue in email or WhatsApp. Creating a free account just saves your account key so your balance and verification status are there next time.</p></details>
     <details><summary>How fast do I get my coins?</summary><p>Usually within minutes of your payment being confirmed.</p></details>
   </div>
 </div></section>
@@ -259,8 +339,43 @@ footer p{max-width:80ch;margin-top:10px}
   <p>Rates shown update live and are confirmed in your quote. Crypto is volatile and you can lose money. Only trade what you can afford to lose. Check the rules that apply to you before trading.</p>
   <p>© <span id="y"></span> Uptrade. All rights reserved.</p>
 </div></footer>
+<div class="modal-ov" id="acct-modal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="acct-modal-title">
+    <h3 id="acct-modal-title">Create your free account</h3>
+    <p class="sub" id="acct-modal-sub">Takes a few seconds. No password to remember.</p>
+    <div class="modal-tabs" role="tablist" aria-label="Log in or sign up">
+      <button type="button" id="mtab-signup" role="tab" aria-selected="true">Sign up</button>
+      <button type="button" id="mtab-login" role="tab" aria-selected="false">Log in</button>
+    </div>
+
+    <form id="mform-signup">
+      <div class="field"><label for="signup-email">Email</label><input class="f" id="signup-email" type="email" placeholder="you@example.com" autocomplete="email"></div>
+      <button class="btn btn-g" id="signup-go" type="submit"><span class="lbl">Create account</span></button>
+      <p class="msg" id="signup-msg" role="alert"></p>
+    </form>
+
+    <div class="key-reveal" id="mkey-reveal" hidden>
+      <p class="warn"><b>Save this now.</b> Your account key is the only way back in — we can't recover it for you.</p>
+      <code id="mkey-value"></code>
+      <div class="row">
+        <button class="btn btn-o btn-sm" id="mkey-copy" type="button">Copy</button>
+      </div>
+      <button class="btn btn-g" id="mkey-continue" type="button" style="margin-top:14px;width:100%">I've saved it — continue</button>
+    </div>
+
+    <form id="mform-login" hidden>
+      <div class="field"><label for="login-key">Account key</label><input class="f" id="login-key" placeholder="ak_…" autocomplete="off" spellcheck="false"></div>
+      <button class="btn btn-g" id="login-go" type="submit"><span class="lbl">Log in</span></button>
+      <p class="msg" id="login-msg" role="alert"></p>
+    </form>
+
+    <button class="btn btn-o" id="acct-modal-close" type="button" style="width:100%;margin-top:14px">Not now</button>
+  </div>
+</div>
+
 <script src="config.js"></script>
 <script src="assets/support-links.js"></script>
 <script src="app.js"></script>
+<script src="account-widget.js"></script>
 </body>
 </html>
