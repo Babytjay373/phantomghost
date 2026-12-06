@@ -334,7 +334,7 @@ async function signRequest(publicKey, secretKey, method, pathWithQuery, rawBody)
   var payload = ts + "." + method.toUpperCase() + "." + pathWithQuery + "." + bodyHash;
   var secretDigest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode((secretKey || "").trim()));
   var sig = await hmacSha256HexWithRawKey(new Uint8Array(secretDigest), payload);
-  return { "Morapay-Key": publicKey, "Morapay-Timestamp": ts, "Morapay-Signature": "v1=" + sig };
+  return { "Morapay-Key": (publicKey || "").trim(), "Morapay-Timestamp": ts, "Morapay-Signature": "v1=" + sig };
 }
 
 async function call(env, method, pathWithQuery, body, extraHeaders) {
