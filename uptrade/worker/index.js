@@ -25,7 +25,7 @@ import { validateOrder, newOrder, isExpired } from "./orders.js";
 import { validateSellOrder, checkSellBounds, newSellOrder, isSellExpired } from "./sell.js";
 import { createCheckout, createQuote, createBuy, createCryptoCollection, createSell, createRecipient, createPayout, verifyMorapayWebhook } from "./morapay.js";
 import { startKycSession, readKycSession } from "./kyc.js";
-import { makeAccountKey, parseBalance, creditBalance, debitBalance, convertBalance, isKycApproved } from "./ledger.js";
+import { makeAccountKey, parseBalance, emptyBalance, creditBalance, debitBalance, convertBalance, isKycApproved } from "./ledger.js";
 import { alert } from "./alert.js";
 import { verifyTelegramSecret, sendTelegramMessage, findOrderReference, describeOrderStatus, describeSellOrderStatus, WELCOME_TEXT, HELP_TEXT, fallbackText } from "./telegram.js";
 
@@ -356,6 +356,18 @@ function manualSendInstruction(order, sendCoin, estimate) {
   return "Convert and send " + qtyText + " " + sendCoin.toUpperCase() + " to " + order.wallet;
 }
 
+/* Mints a bare account key with no Morapay call at all — signing up for one should never depend
+   on a third-party API being reachable. Verification (handleKycStart below) is a separate, later,
+   explicit step, exactly as the FAQ already describes: no ID check needed until you actually need
+   one (keep/convert, or a larger order). */
+async function handleAccountCreate(req, env) {
+  var body = {};
+  try { body = await req.json(); } catch (e) { /* no body is fine */ }
+  var accountKey = makeAccountKey();
+  await writeBalance(env, accountKey, emptyBalance());
+  return json({ accountKey: accountKey }, 200, cors(env));
+}
+
 /* Starts a Morapay-hosted KYC session for a new or existing account key. Morapay collects and
    checks the ID documents on its own hosted page — Uptrade only ever sees a session id and a
    status, never a document. Mints a fresh accountKey when none is given, so this is also how a
@@ -507,6 +519,7 @@ export default {
     }
     if (req.method === "POST" && url.pathname === "/webhook/morapay") return handleMorapayWebhook(req, env);
     if (req.method === "POST" && url.pathname === "/webhook/telegram") return handleTelegramWebhook(req, env);
+    if (req.method === "POST" && url.pathname === "/account/create") return handleAccountCreate(req, env);
     if (req.method === "POST" && url.pathname === "/kyc/start") return handleKycStart(req, env);
     /* account-key routes: the key is a bearer credential (it alone authorizes reading KYC status,
        reading a balance, converting it, and withdrawing real money), so it travels in the

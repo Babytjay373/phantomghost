@@ -64,7 +64,7 @@
     setMsg($("#signup-msg"), "");
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return setMsg($("#signup-msg"), "Enter a valid email address.");
     setBtnLoading(btn, true);
-    api("POST", "/kyc/start", { email: email })
+    api("POST", "/account/create", {})
       .then(function (j) {
         setKey(j.accountKey); setEmail(email);
         formSignup.hidden = true;
