@@ -175,6 +175,24 @@ var usdtEvmWallet = "0x742d35Cc6634C0532925a3b844Bc9e7595f0bEb0";
   console.log("redelivered webhook is idempotent");
 }
 
+/* ── account creation needs no Morapay call at all, and must still work even if Morapay is down ── */
+{
+  var brokenFetch = globalThis.fetch;
+  globalThis.fetch = async function () { throw new Error("must not call the network for /account/create"); };
+  var createRes = await worker.fetch(req("POST", "/account/create", JSON.stringify({})), env, ctx);
+  assert.equal(createRes.status, 200);
+  var created = await createRes.json();
+  assert.match(created.accountKey, /^ak_/, "must mint a real account key");
+  globalThis.fetch = brokenFetch;
+
+  var balRes = await worker.fetch(req("GET", "/balance", undefined, { authorization: "Bearer " + created.accountKey }), env, ctx);
+  var bal = await balRes.json();
+  assert.equal(bal.usdt, 0);
+  assert.equal(bal.btc, 0);
+  assert.equal(bal.kycStatus, "none", "a freshly created account must start unverified, not pending/approved");
+  console.log("account creation does not depend on Morapay");
+}
+
 /* ── KYC + convert-before-send: start KYC, get approved, buy one coin, convert & send as another ── */
 var bcWallet = "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq";
 {
