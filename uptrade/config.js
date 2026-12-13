@@ -7,7 +7,7 @@ window.UPTRADE = {
   fiat: "GHS",           // shown until the rate service answers; the service sends the real value
   minUsd: 3,             // smallest order you accept
   maxUsd: 1000,          // largest order you accept
-  contactEmail: "",      // e.g. "trade@yourdomain.com"  (required for requests to work)
-  whatsapp: "233591357176",  // from 0591357176, assuming Ghana (+233) — correct this if that's wrong
+  contactEmail: "ixtjay36@gmail.com",
+  whatsapp: "233531664488",  // 0531664488, Ghana (+233)
   telegram: ""           // your bot's username (just the name, no @ or t.me/) — see worker/README.md's "Telegram support bot" section. Leave blank to hide the Telegram link.
 };
