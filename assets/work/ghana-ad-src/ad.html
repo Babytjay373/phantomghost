@@ -1,0 +1,120 @@
+<!doctype html><meta charset="utf-8">
+<style>
+@font-face{font-family:Inter;src:url(file:///home/user/phantomghost/assets/fonts/inter.woff2);font-weight:100 900}
+html,body{margin:0;background:#000;width:1080px;height:1920px;overflow:hidden}canvas{display:block}
+</style>
+<canvas id="c" width="1080" height="1920"></canvas>
+<script>
+const W=1080,H=1920,cv=document.getElementById('c'),x=cv.getContext('2d');
+const RED='#CE1126',GOLD='#FCD116',GREEN='#006B3F',INK='#07080A',BONE='#EEECE7';
+const BPM=120,BEAT=60/BPM,TOTAL=16;
+const cl=(v,a=0,b=1)=>Math.min(Math.max(v,a),b);
+const eo=p=>1-Math.pow(1-cl(p),4);
+const eb=p=>{p=cl(p);const c=1.9;return 1+(c+1)*Math.pow(p-1,3)+c*Math.pow(p-1,2)};
+const FONT=(s,w=900)=>`${w} ${s}px Inter, sans-serif`;
+
+function star(cx,cy,r,rot=0){x.beginPath();for(let i=0;i<10;i++){const a=rot-Math.PI/2+i*Math.PI/5,rr=i%2?r*.382:r;x[i?'lineTo':'moveTo'](cx+rr*Math.cos(a),cy+rr*Math.sin(a))}x.closePath()}
+// slam text: per-char stagger, centred
+function slam(s,cx,cy,size,col,t0,t,o={}){
+  const stag=o.stag??.035,w=o.w??900;
+  x.font=FONT(size,w);x.textBaseline='alphabetic';
+  let ls=o.ls??-size*.02,ws=[...s].map(c=>x.measureText(c).width+ls),tot=ws.reduce((a,b)=>a+b,0)-ls;
+  if(tot>900){size*=900/tot;x.font=FONT(size,w);ls=o.ls??-size*.02;ws=[...s].map(c=>x.measureText(c).width+ls);tot=ws.reduce((a,b)=>a+b,0)-ls}
+  let px=cx-tot/2;
+  [...s].forEach((c,i)=>{
+    const p=(t-t0-i*stag)/.28,a=eo(p*1.6);
+    if(p>0&&c!==' '){x.save();x.globalAlpha=a*(o.alpha??1);x.translate(px,cy+(1-eb(p))*size*.55);
+      const sc=1+(1-eb(p))*.5;x.scale(sc,sc);x.fillStyle=col;x.fillText(c,0,0);x.restore()}
+    px+=ws[i]});
+}
+function txt(s,cx,cy,size,col,a=1,w=700,ls=0,al='center'){x.save();x.globalAlpha=a;x.font=FONT(size,w);x.letterSpacing=ls+'px';x.textAlign=al;x.fillStyle=col;x.fillText(s,cx,cy);x.restore()}
+// kente band
+function kente(y,h,off,al=1){
+  x.save();x.globalAlpha=al;x.beginPath();x.rect(0,y,W,h);x.clip();
+  const cols=[INK,RED,GOLD,GREEN];
+  for(let n=-2;n<W/h+3;n++){
+    const X=n*h-(off%(h*4)),k=((n+400)%4);
+    x.fillStyle=cols[k];x.fillRect(X,y,h,h);
+    const m=((n+400)%3);
+    x.fillStyle=cols[(k+2)%4];
+    if(m===0){x.beginPath();x.moveTo(X+h/2,y+h*.15);x.lineTo(X+h*.85,y+h/2);x.lineTo(X+h/2,y+h*.85);x.lineTo(X+h*.15,y+h/2);x.fill()}
+    else if(m===1){for(let i=0;i<4;i++)x.fillRect(X,y+h*(.1+i*.22),h,h*.1)}
+    else{for(let i=0;i<4;i++)for(let j=0;j<4;j++)if((i+j)%2)x.fillRect(X+i*h/4,y+j*h/4,h/4,h/4)}
+  }
+  x.restore();
+}
+function glow(cx,cy,r,col,a){const g=x.createRadialGradient(cx,cy,0,cx,cy,r);g.addColorStop(0,col);g.addColorStop(1,'rgba(0,0,0,0)');x.save();x.globalAlpha=a;x.fillStyle=g;x.fillRect(cx-r,cy-r,r*2,r*2);x.restore()}
+function fill(c){x.fillStyle=c;x.fillRect(0,0,W,H)}
+
+/* ───── scenes (lt = local time within 2s) ───── */
+const S=[
+ // 0: intro
+ (lt,t)=>{fill(INK);glow(W/2,820,700,'#3a2a05',.7);
+  const p=eb(lt/.7);x.save();x.translate(W/2,820);x.rotate((1-eo(lt/1.2))*Math.PI*.8);x.scale(p,p);
+  x.fillStyle=GOLD;star(0,0,260);x.fill();x.restore();
+  for(let i=0;i<3;i++){const rp=eo((lt-.15*i)/1.1);x.save();x.globalAlpha=(1-rp)*.6;x.strokeStyle=GOLD;x.lineWidth=4;x.beginPath();x.arc(W/2,820,260+rp*520+i*40,0,7);x.stroke();x.restore()}
+  slam('AKWAABA',W/2,1330,200,BONE,.45,lt,{stag:.05});
+  txt('WELCOME TO GHANA',W/2,1430,44,GOLD,eo((lt-1)/.4),700,14)},
+ // 1: accra
+ (lt)=>{fill(RED);kente(0,150,lt*260);kente(H-150,150,-lt*260);
+  slam('ACCRA',W/2,1010,330,BONE,.05,lt,{stag:.06});
+  x.save();x.fillStyle=INK;x.fillRect(W/2-420,1085,840*eo((lt-.5)/.4),12);x.restore();
+  txt('THE CITY THAT NEVER SITS STILL',W/2,1190,50,INK,eo((lt-.6)/.3),800,5)},
+ // 2: 1957
+ (lt)=>{fill(INK);glow(W/2,760,650,'#3a3005',.8);
+  const v=1900+Math.round(57*eo(lt/.9));
+  x.save();x.translate(W/2,830);const k=lt>.9?1+.08*Math.exp(-(lt-.9)*9):1;x.scale(k,k);txt(String(v),0,0,360,GOLD,1,900,-8);x.restore();
+  txt('6 MARCH',W/2,470,48,BONE,eo(lt/.3),700,16);
+  slam('FIRST IN SUB-SAHARAN',W/2,1000,64,BONE,.9,lt,{stag:.02,w:800});
+  slam('AFRICA TO WIN INDEPENDENCE',W/2,1085,64,BONE,1.05,lt,{stag:.02,w:800});
+  x.save();x.translate(W/2,1290);x.rotate(lt*.9);x.globalAlpha=eo((lt-1.2)/.4);x.fillStyle=BONE;star(0,0,70);x.fill();x.restore()},
+ // 3: tricolour bands
+ (lt)=>{fill(INK);const bh=H/3,cols=[RED,GOLD,GREEN],tc=[BONE,INK,BONE],words=['RED.','GOLD.','GREEN.'];
+  cols.forEach((c,i)=>{const p=eo((lt-i*.25)/.35);x.fillStyle=c;x.fillRect(0,i*bh,W*p,bh);
+   slam(words[i],W/2,i*bh+bh/2+90,250,tc[i],.1+i*.25,lt,{stag:.04})});
+  },
+ // 4: rhythm slams
+ (lt)=>{const k=Math.min(3,Math.floor(lt/BEAT)),bg=[GOLD,RED,GREEN,BONE],fg=[INK,BONE,BONE,INK],w=['JOLLOF','HIGHLIFE','KENTE','AFROBEATS'],sz=[290,250,320,200];
+  fill(bg[k]);const l=lt-k*BEAT;
+  x.save();x.globalAlpha=.13;x.fillStyle=fg[k];for(let i=0;i<14;i++)x.fillRect(0,i*160+(lt*320)%160,W,40);x.restore();
+  const sc=1+.1*(1-eo(l/.2));x.save();x.translate(W/2,H/2);x.scale(sc,sc);x.translate(-W/2,-H/2);
+  slam(w[k],W/2,H/2+sz[k]*.35,sz[k],fg[k],0,l,{stag:.02});x.restore();
+  txt(`0${k+1} / 04`,W/2,1450,40,fg[k],.8,800,10)},
+ // 5: Volta sunset
+ (lt,t)=>{const g=x.createLinearGradient(0,0,0,1250);g.addColorStop(0,'#1d0b33');g.addColorStop(.5,'#b3274d');g.addColorStop(1,'#F5A524');x.fillStyle=g;x.fillRect(0,0,W,1250);
+  const sy=1300-eo(lt/1.8)*260;glow(W/2,sy,520,'#FFD25A',.9);x.fillStyle='#FFE08A';x.beginPath();x.arc(W/2,sy,170,0,7);x.fill();
+  const layers=[['#3b1d3f',1150,50,.8],['#1f3a2e',1195,70,1.3],['#0b2a1d',1235,90,2]];
+  layers.forEach(([c,by,amp,fr],i)=>{x.fillStyle=c;x.beginPath();x.moveTo(0,1250);for(let X=0;X<=W;X+=20)x.lineTo(X,by-amp*(.5+.5*Math.sin(X/(260/fr)+i*2+lt*.25)));x.lineTo(W,1250);x.fill()});
+  const wg=x.createLinearGradient(0,1250,0,H);wg.addColorStop(0,'#7a2a3a');wg.addColorStop(1,'#07080A');x.fillStyle=wg;x.fillRect(0,1250,W,H-1250);
+  for(let i=0;i<26;i++){const yy=1262+i*i*.9,ww=(260-i*5)*(.6+.4*Math.sin(lt*3+i)),a=.6*(1-i/30);x.fillStyle=`rgba(255,215,110,${Math.max(a,0)})`;x.fillRect(W/2-ww/2+Math.sin(lt*2+i)*14,yy,ww,4+i*.15)}
+  slam('SUNSETS THAT',W/2,420,130,BONE,.1,lt,{stag:.03});slam('STOP YOU.',W/2,560,130,GOLD,.3,lt,{stag:.03});
+  x.save();x.globalAlpha=eo((lt-1)/.3);x.fillStyle=GOLD;x.fillRect(90,1420,8,92*eo((lt-1)/.3));x.restore();
+  txt('LAKE VOLTA',118,1462,56,BONE,eo((lt-1.1)/.3),800,6,'left');txt('GHANA',118,1508,36,GOLD,eo((lt-1.2)/.3),700,10,'left')},
+ // 6: one land
+ (lt,t)=>{fill(INK);for(let i=0;i<18;i++){const sx=(i*173)%W,sp=140+(i%5)*40,sy=((lt*sp+i*211)%(H+120))-60;x.save();x.globalAlpha=.25;x.fillStyle=[GOLD,RED,GREEN][i%3];x.translate(sx,sy);x.rotate(lt+i);star(0,0,18+(i%4)*8);x.fill();x.restore()}
+  slam('ONE LAND.',W/2,760,190,BONE,.05,lt,{stag:.04});slam('ONE BEAT.',W/2,985,190,GOLD,.45,lt,{stag:.04});slam('COME HOME.',W/2,1210,190,RED,.85,lt,{stag:.04})},
+ // 7: end card
+ (lt,t)=>{fill(INK);glow(W/2,760,720,'#4a3a06',.8+.2*Math.sin(lt*4));
+  [RED,GOLD,GREEN].forEach((c,i)=>{x.fillStyle=c;x.fillRect(0,i*26,W*eo((lt-i*.1)/.4),26)});
+  const p=eb(lt/.6);x.save();x.translate(W/2,760);x.scale(p,p);x.rotate((1-eo(lt/.9))*-.6);x.fillStyle=GOLD;star(0,0,230);x.fill();x.restore();
+  slam('GHANA',W/2,1210,260,BONE,.35,lt,{stag:.05});
+  txt('AKWAABA · WELCOME HOME',W/2,1300,46,GOLD,eo((lt-.8)/.4),700,8);
+  txt('MOTION BY PHANTOM GHOST STUDIO',W/2,1700,28,'#8A8A85',eo((lt-1.1)/.4),600,6)},
+];
+function wipe(t){
+  for(let b=2;b<TOTAL;b+=2){if(t<b-.3||t>b+.6)continue;
+    [RED,GOLD,GREEN].forEach((c,i)=>{
+      const p=eo((t-(b-.3)-i*.05)/.2),q=eo((t-b-i*.05)/.2);
+      x.fillStyle=c;const top=H-p*H,bot=H-q*H;if(bot>top)x.fillRect(i*W/3-1,top,W/3+2,bot-top)})}
+}
+function render(t){
+  const ph=(t%BEAT)/BEAT,kick=Math.exp(-ph*7);
+  x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,W,H);
+  const si=Math.min(7,Math.floor(t/2)),lt=t-si*2;
+  x.save();const z=1+.012*kick*(t>1.5?1:0);x.translate(W/2,H/2);x.scale(z,z);x.translate(-W/2,-H/2);
+  S[si](lt,t);x.restore();
+  wipe(t);
+  const fo=cl((t-(TOTAL-.35))/.35);if(fo>0){x.fillStyle=`rgba(0,0,0,${fo})`;x.fillRect(0,0,W,H)}
+  const fi=1-cl(t/.15);if(fi>0){x.fillStyle=`rgba(0,0,0,${fi})`;x.fillRect(0,0,W,H)}
+}
+</script>
