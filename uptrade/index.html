@@ -67,11 +67,31 @@ nav{position:sticky;top:0;z-index:50;background:rgba(255,255,255,.82);backdrop-f
 .nav-avatar{width:34px;height:34px;border-radius:50%;border:none;cursor:pointer;background:linear-gradient(135deg,var(--v),var(--navy));color:#fff;font-weight:700;font-size:14px;display:grid;place-items:center}
 
 /* ── hero ── */
-.hero{padding:64px 0 24px}
-.hero-grid{display:grid;grid-template-columns:1.05fr .95fr;gap:40px;align-items:center}
-.pill{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--soft);border:1px solid var(--line2);border-radius:99px;padding:7px 14px;margin-bottom:20px;background:rgba(255,255,255,.7)}
+.hero{padding:48px 0 44px;position:relative;overflow:hidden;color:#fff;
+  background:linear-gradient(160deg,#050C1E 0%,#0B1B3A 46%,#13275C 100%)}
+.hero::before{content:"";position:absolute;inset:0;pointer-events:none;
+  background-image:linear-gradient(rgba(255,255,255,.055) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.055) 1px,transparent 1px);
+  background-size:56px 56px;
+  -webkit-mask-image:radial-gradient(820px 560px at 46% 16%,#000 0%,transparent 74%);
+  mask-image:radial-gradient(820px 560px at 46% 16%,#000 0%,transparent 74%)}
+.hero::after{content:"";position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(520px 320px at 82% 20%,rgba(47,95,255,.38),transparent 70%),
+             radial-gradient(420px 300px at 8% 80%,rgba(112,72,255,.26),transparent 70%)}
+.hero .wrap{position:relative;z-index:1}
+.hero-grid{display:grid;grid-template-columns:1.04fr .96fr;gap:44px;align-items:center}
+.hero .pill{border-color:rgba(255,255,255,.2);color:rgba(255,255,255,.88);background:rgba(255,255,255,.07);box-shadow:none}
+.hero h1{color:#fff}
+.hero h1 span{background:linear-gradient(92deg,#7EA6FF 0%,#B7A6FF 55%,#fff 115%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero .lede{color:rgba(255,255,255,.78)}
+.hero .trust{color:rgba(255,255,255,.66)}
+.hero .trust span::before{color:#3DF0A5}
+.hero .btn-o{color:#fff;border-color:rgba(255,255,255,.28)}
+.hero .btn-o:hover{background:rgba(255,255,255,.09);border-color:rgba(255,255,255,.5)}
+.hero .stat b{color:#fff}
+.hero .stat span{color:rgba(255,255,255,.55)}
+.pill{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--soft);border:1px solid var(--line2);border-radius:99px;padding:7px 14px;margin-bottom:20px;background:rgba(255,255,255,.8);box-shadow:0 4px 14px -8px rgba(11,27,58,.25)}
 .pill i{width:7px;height:7px;border-radius:50%;background:var(--g);box-shadow:0 0 10px var(--g)}
-h1{font-family:var(--disp);font-size:clamp(34px,4.6vw,56px);line-height:1.03;letter-spacing:-.045em;font-weight:700;color:var(--navy);max-width:15ch}
+h1{font-family:var(--disp);font-size:clamp(38px,5vw,62px);line-height:1.0;letter-spacing:-.05em;font-weight:700;color:var(--navy);max-width:14ch}
 h1 span{background:linear-gradient(90deg,var(--v) 0%,#7C5CFF 55%,#0B1B3A 110%);-webkit-background-clip:text;background-clip:text;color:transparent}
 .lede{margin:20px 0 0;font-size:17.5px;color:var(--soft);max-width:46ch}
 .trust{margin-top:24px;display:flex;gap:10px 22px;flex-wrap:wrap;font-size:13.5px;color:var(--dim)}
@@ -83,23 +103,30 @@ h1 span{background:linear-gradient(90deg,var(--v) 0%,#7C5CFF 55%,#0B1B3A 110%);-
 @media(max-width:900px){.hero-grid{grid-template-columns:1fr;gap:30px}h1{max-width:none}.hero{padding:40px 0 16px}}
 
 /* ── widget ── */
-.widget{background:var(--bg3);border:1px solid var(--line2);border-radius:22px;padding:22px 24px 24px;box-shadow:0 40px 90px -40px rgba(11,27,58,.45),0 2px 6px rgba(11,27,58,.04);position:relative}
+.widget{background:var(--bg3);border:1px solid var(--line2);border-radius:22px;padding:22px 24px 24px;box-shadow:0 40px 90px -40px rgba(11,27,58,.45),0 2px 6px rgba(11,27,58,.04);position:relative;color:var(--tx)}
 .widget::before{content:"";position:absolute;inset:-1px;border-radius:23px;padding:1px;background:linear-gradient(160deg,rgba(47,95,255,.35),rgba(255,255,255,0) 35%);-webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);-webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none}
-.w-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.w-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
 .w-tabs{display:inline-flex;gap:4px;background:var(--bg2);border:1px solid var(--line);border-radius:11px;padding:4px}
 .w-tab{font:inherit;font-weight:600;font-size:13.5px;color:var(--soft);padding:8px 16px;border-radius:8px;display:inline-flex;align-items:center}
 .w-tab.active{background:var(--bg);color:var(--navy);box-shadow:0 1px 3px rgba(11,27,58,.12)}
 .w-tab:not(.active):hover{color:var(--tx)}
 .w-acct{font-size:13px;color:var(--soft);border-bottom:1px dashed var(--line2)}
 .card-h{font-size:12px;letter-spacing:.07em;text-transform:uppercase;color:var(--dim);font-weight:600;margin:2px 0 4px}
-label.l{display:block;font-size:12.5px;color:var(--dim);margin:15px 0 7px;font-weight:500}
-.f{width:100%;background:var(--bg);border:1px solid var(--line2);border-radius:11px;color:var(--tx);font:inherit;font-size:16px;padding:13px 14px;outline:none;transition:.2s}
+label.l{display:block;font-size:12.5px;color:var(--dim);margin:10px 0 5px;font-weight:500}
+.f{width:100%;background:var(--bg);border:1px solid var(--line2);border-radius:11px;color:var(--tx);font:inherit;font-size:15.5px;padding:11px 13px;outline:none;transition:.2s}
 .f:focus{border-color:var(--v);box-shadow:0 0 0 3px rgba(47,95,255,.14)}
 select.f{appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--dim) 50%),linear-gradient(135deg,var(--dim) 50%,transparent 50%);background-position:calc(100% - 20px) 55%,calc(100% - 14px) 55%;background-size:6px 6px;background-repeat:no-repeat;padding-right:38px}
-.est{margin-top:16px;padding:16px 18px;border-radius:14px;background:linear-gradient(160deg,rgba(22,163,74,.09),rgba(22,163,74,.04));border:1px solid rgba(22,163,74,.22)}
-.est small{display:block;font-size:12px;color:var(--dim);text-transform:uppercase;letter-spacing:.05em;font-weight:600}
-.est b{display:block;font-size:28px;letter-spacing:-.03em;font-weight:700;margin-top:3px;color:var(--navy)}
-.est em{font-style:normal;font-size:12.5px;color:var(--dim)}
+.w-box{display:flex;align-items:center;gap:10px;background:var(--bg);border:1px solid var(--line2);border-radius:14px;padding:9px 16px;transition:.2s}
+.w-box:focus-within{border-color:var(--v);box-shadow:0 0 0 3px rgba(47,95,255,.14)}
+.w-amt{flex:1;min-width:0;border:none;background:none;outline:none;font-family:var(--disp);font-size:30px;font-weight:700;color:var(--navy);letter-spacing:-.03em;width:100%;padding:2px 0}
+.w-amt::placeholder{color:#B9C0D4}
+.w-cur{font-size:13px;font-weight:600;color:var(--dim);flex:none}
+.w-2col{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:420px){.w-2col{grid-template-columns:1fr}}
+.est{margin-top:10px;padding:12px 15px;border-radius:14px;background:linear-gradient(160deg,rgba(22,163,74,.09),rgba(22,163,74,.04));border:1px solid rgba(22,163,74,.22)}
+.est small{display:block;font-size:11.5px;color:var(--dim);text-transform:uppercase;letter-spacing:.06em;font-weight:600}
+.est b{display:block;font-size:30px;letter-spacing:-.03em;font-weight:700;margin-top:2px;color:var(--navy);line-height:1.15}
+.est em{font-style:normal;font-size:12.5px;color:var(--dim);display:block;margin-top:2px}
 .hint{font-size:12.5px;color:var(--dim);margin-top:7px;min-height:1em}
 .hint.bad{color:var(--red)}.hint.ok{color:var(--g)}
 .go{width:100%;margin-top:16px;padding:15px}
@@ -122,7 +149,7 @@ select.f{appearance:none;background-image:linear-gradient(45deg,transparent 50%,
 
 /* ── prices strip ── */
 .prices{border-bottom:1px solid var(--line);background:var(--bg2)}
-.prices .wrap{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.prices .wrap{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
 .p{padding:16px;border-left:1px solid var(--line);text-align:center}.p:first-child{border-left:none}
 .p b{font-size:12.5px;font-weight:600;color:var(--soft);display:block;text-transform:uppercase;letter-spacing:.04em}.p span{font-family:var(--disp);color:var(--navy);font-size:17px;font-weight:700;letter-spacing:-.02em}
 @media(max-width:560px){.p{padding:14px 6px}.p span{font-size:14.5px}}
@@ -332,9 +359,10 @@ footer{background:var(--navy);color:rgba(255,255,255,.72);padding:54px 0 30px;fo
         <label class="l" for="coin">Coin</label>
         <select class="f" id="coin"></select>
 
-        <label class="l" for="amt">Amount (USD)</label>
-        <input class="f num" id="amt" inputmode="decimal" autocomplete="off" placeholder="Enter amount">
+        <label class="l" for="amt">You pay (USD)</label>
+        <div class="w-box"><input class="w-amt num" id="amt" inputmode="decimal" autocomplete="off" placeholder="0.00"><span class="w-cur">USD</span></div>
         <p class="hint" id="amt-h"></p>
+
         <div class="est" aria-live="polite"><small id="est-label">You receive (estimate)</small><b class="num" id="est-v">—</b><em id="est-n">Enter an amount</em></div>
 
         <label class="l">Where should it go?</label>
@@ -343,7 +371,7 @@ footer{background:var(--navy);color:rgba(255,255,255,.72);padding:54px 0 30px;fo
           <label class="dest-opt"><input type="radio" name="dest" value="keep" id="dest-keep"><span>Keep in Uptrade balance</span></label>
         </div>
 
-        <label class="l" for="convert-toggle" style="display:flex;align-items:center;gap:8px;cursor:pointer;margin-top:14px">
+        <label class="l" for="convert-toggle" style="display:flex;align-items:center;gap:8px;cursor:pointer;margin-top:12px">
           <input type="checkbox" id="convert-toggle" style="width:auto;margin:0;accent-color:var(--v)">
           <span>Convert to <span id="convert-target-label"></span> <span id="convert-when-label">before sending</span></span>
         </label>
@@ -358,14 +386,14 @@ footer{background:var(--navy);color:rgba(255,255,255,.72);padding:54px 0 30px;fo
           <input class="f" id="wallet" placeholder="Paste your address" autocomplete="off" spellcheck="false">
           <p class="hint" id="wallet-h">Double-check the address and network. Crypto sent to a wrong address can't be recovered.</p>
         </div>
-        <label class="l" for="who">Your name</label>
-        <input class="f" id="who" autocomplete="name">
-        <label class="l" for="reach">Email or WhatsApp</label>
-        <input class="f" id="reach" autocomplete="email">
+        <div class="w-2col">
+          <div><label class="l" for="who">Your name</label><input class="f" id="who" autocomplete="name"></div>
+          <div><label class="l" for="reach">Email or WhatsApp</label><input class="f" id="reach" autocomplete="email"></div>
+        </div>
         <button class="btn btn-g go" type="submit" id="go">Get my quote</button>
         <p class="msg" id="msg" role="alert"></p>
         <div class="alt" id="alt"></div>
-        <p class="hint" id="amt-range" style="text-align:center;margin-top:14px"></p>
+        <p class="hint" id="amt-range" style="text-align:center;margin-top:12px"></p>
       </form>
     </div>
   </div>
