@@ -18,7 +18,7 @@
   var rates = null, fetchedAt = 0;
 
   var coinSel = $("#coin");
-  COINS.forEach(function (c, i) { var o = document.createElement("option"); o.value = i; o.textContent = c.name + " (" + c.sym + ") — " + c.netNote; coinSel.appendChild(o); });
+  COINS.forEach(function (c, i) { var o = document.createElement("option"); o.value = i; o.textContent = c.name + " (" + c.sym + ")"; coinSel.appendChild(o); });
   $("#y").textContent = new Date().getFullYear();
   $("#amt").min = MIN; $("#amt").max = MAX; $("#amt").placeholder = String(MIN);
   $("#amt-range").textContent = "Between $" + MIN + " and $" + MAX + ".";
