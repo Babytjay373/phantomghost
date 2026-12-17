@@ -43,6 +43,15 @@ button{font:inherit}
   box-shadow:0 34px 70px -30px rgba(89,70,255,.75),inset 0 1px 0 rgba(255,255,255,.28)}
 .wallet-hero::before{content:"";position:absolute;width:260px;height:260px;border-radius:50%;right:-90px;top:-110px;background:radial-gradient(circle,rgba(255,255,255,.35),transparent 65%);pointer-events:none}
 .wallet-hero::after{content:"";position:absolute;width:200px;height:200px;border-radius:50%;left:-80px;bottom:-120px;background:radial-gradient(circle,rgba(255,255,255,.16),transparent 65%);pointer-events:none}
+.wallet-hero{background:linear-gradient(135deg,#4B39EF,#6153FF 40%,#AB9FF2 70%,#6D5BFF);background-size:220% 220%;animation:heroShift 16s ease-in-out infinite}
+@keyframes heroShift{0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}
+.wallet-hero::before{animation:orbFloat 9s ease-in-out infinite}
+.wallet-hero::after{animation:orbFloat 12s ease-in-out infinite reverse}
+@keyframes orbFloat{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(-16px,18px) scale(1.1)}}
+.wh-shine{position:absolute;top:0;left:-45%;width:42%;height:100%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.22),transparent);transform:skewX(-18deg);animation:sweep 7s ease-in-out infinite;pointer-events:none}
+@keyframes sweep{0%,58%{left:-45%}82%,100%{left:135%}}
+.wh-live i{animation:livePulse 1.9s ease-out infinite}
+@keyframes livePulse{0%{box-shadow:0 0 0 0 rgba(61,240,165,.55)}70%{box-shadow:0 0 0 9px rgba(61,240,165,0)}100%{box-shadow:0 0 0 0 rgba(61,240,165,0)}}
 .wh-top{position:relative;display:flex;align-items:center;justify-content:space-between;font-size:12.5px;color:rgba(255,255,255,.85)}
 .wh-live{display:inline-flex;align-items:center;gap:6px}
 .wh-live i{width:6px;height:6px;border-radius:50%;background:#3DF0A5;box-shadow:0 0 8px #3DF0A5}
@@ -52,11 +61,18 @@ button{font:inherit}
 .act{display:flex;flex-direction:column;align-items:center;gap:6px;padding:11px 6px;border-radius:15px;color:#fff;font-size:12px;font-weight:600;
   background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.2);transition:.2s}
 .act:hover{background:rgba(255,255,255,.26);transform:translateY(-1px)}
-.act-ic{width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.2);display:grid;place-items:center}
+.act-ic{width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.2);display:grid;place-items:center;transition:transform .25s cubic-bezier(.2,.8,.2,1)}
+.act:hover .act-ic{transform:scale(1.12) rotate(-8deg)}
 .act-ic svg{width:16px;height:16px;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 
 /* generic cards */
 @keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+.wrap>.card:nth-of-type(3){animation-delay:.04s}
+.wrap>.card:nth-of-type(4){animation-delay:.08s}
+.wrap>.card:nth-of-type(5){animation-delay:.12s}
+.wrap>.card:nth-of-type(6){animation-delay:.16s}
+.wrap>.card:nth-of-type(7){animation-delay:.20s}
+.wrap>.card:nth-of-type(8){animation-delay:.24s}
 .card{margin-top:14px;background:rgba(255,255,255,.045);border:1px solid var(--line);border-radius:20px;padding:20px;animation:rise .4s cubic-bezier(.2,.8,.2,1) both}
 .card-h{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .card-h h2{font-size:14px;font-weight:600;letter-spacing:.02em;text-transform:uppercase;color:var(--soft)}
@@ -72,7 +88,8 @@ button{font:inherit}
 .b-declined{background:rgba(255,107,122,.12);color:var(--red)}.b-declined i{background:var(--red)}
 
 /* asset rows */
-.asset-row{display:flex;align-items:center;gap:13px;padding:14px 0;border-top:1px solid var(--line)}
+.asset-row{display:flex;align-items:center;gap:13px;padding:14px 0;border-top:1px solid var(--line);transition:transform .25s cubic-bezier(.2,.8,.2,1)}
+.asset-row:hover{transform:translateX(3px)}
 .asset-row:first-of-type{border-top:none;padding-top:6px}
 .coin-ic{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:17px;flex:none;color:#fff}
 .coin-ic.usdt{background:linear-gradient(135deg,#26A17B,#178A63)}
@@ -99,6 +116,7 @@ select.f{appearance:none;background-image:linear-gradient(45deg,transparent 50%,
 .btn-o{background:rgba(255,255,255,.05);color:var(--tx);border:1px solid var(--line2)}
 .btn-o:hover:not(:disabled){border-color:rgba(255,255,255,.4)}
 .btn-sm{padding:9px 13px;font-size:12.5px;width:auto;min-height:38px}
+.btn:active:not(:disabled){transform:scale(.97)}
 .btn:disabled{opacity:.5;cursor:default;transform:none!important;box-shadow:none!important}
 .btn .spin{width:14px;height:14px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:spin .6s linear infinite;display:none}
 .btn.loading .spin{display:inline-block}
@@ -128,7 +146,8 @@ select.f{appearance:none;background-image:linear-gradient(45deg,transparent 50%,
 .maxlink{font-size:12px;color:var(--v2);cursor:pointer;float:right;margin-top:-20px}
 .maxlink:hover{text-decoration:underline}
 
-.success-box{margin-top:14px;border:1px solid rgba(61,240,165,.25);background:rgba(61,240,165,.08);border-radius:12px;padding:14px;font-size:13px}
+.success-box{margin-top:14px;border:1px solid rgba(61,240,165,.25);background:rgba(61,240,165,.08);border-radius:12px;padding:14px;font-size:13px;animation:popIn .35s cubic-bezier(.2,.8,.2,1) both}
+@keyframes popIn{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
 .success-box b{color:var(--g)}
 
 .back{display:inline-block;margin-top:24px;font-size:13px;color:var(--dim);border-bottom:1px solid var(--line2)}
@@ -145,6 +164,7 @@ select.f{appearance:none;background-image:linear-gradient(45deg,transparent 50%,
 
   <!-- wallet hero -->
   <div class="wallet-hero">
+    <span class="wh-shine" aria-hidden="true"></span>
     <div class="wh-top"><span>Total balance</span><span class="wh-live"><i></i>Live</span></div>
     <div class="wh-total num" id="wallet-total">—</div>
     <div class="wh-sub">USDT + Bitcoin held in your Uptrade wallet</div>
@@ -249,14 +269,27 @@ select.f{appearance:none;background-image:linear-gradient(45deg,transparent 50%,
 (function(){
   var CFG=window.UPTRADE||{}, rates=null;
   function num(s){ return parseFloat(String(s||'').replace(/[^0-9.]/g,''))||0; }
-  function paint(){
+  var shown=0, lastTarget=null;
+  function fmt(n,f){ return f+' '+n.toLocaleString('en-US',{maximumFractionDigits:2}); }
+  function tweenTo(target,fiat){
     var out=document.getElementById('wallet-total'); if(!out) return;
-    if(!rates) return;
+    if(!target){ out.textContent='—'; shown=0; return; }
+    if(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches){ out.textContent=fmt(target,fiat); shown=target; return; }
+    var start=shown, t0=performance.now(), dur=700;
+    function step(now){
+      var p=Math.min(1,(now-t0)/dur), e=1-Math.pow(1-p,3);
+      out.textContent=fmt(start+(target-start)*e,fiat);
+      if(p<1) requestAnimationFrame(step); else shown=target;
+    }
+    requestAnimationFrame(step);
+  }
+  function paint(){
+    var out=document.getElementById('wallet-total'); if(!out||!rates) return;
     var u=num(document.getElementById('bal-usdt')&&document.getElementById('bal-usdt').textContent);
     var b=num(document.getElementById('bal-btc')&&document.getElementById('bal-btc').textContent);
     var total=u*(rates.usdt&&rates.usdt.ref||0)+b*(rates.btc&&rates.btc.ref||0);
     var fiat=rates.fiat||'GHS';
-    out.textContent=total?fiat+' '+total.toLocaleString('en-US',{maximumFractionDigits:2}):'—';
+    if(lastTarget===total) return; lastTarget=total; tweenTo(total,fiat);
   }
   if(CFG.ratesUrl){ fetch(CFG.ratesUrl).then(function(r){return r.json();}).then(function(d){ rates=d; paint(); }).catch(function(){}); }
   var mo=new MutationObserver(paint);
