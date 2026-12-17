@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Uptrade — Sell Gift Cards for Cash</title>
+<meta name="description" content="Sell Amazon, Apple, Steam, Google Play, Razer Gold and Walmart gift cards and get paid in GHS to Mobile Money or USDT.">
+<meta name="theme-color" content="#05070F">
+<link rel="icon" href="assets/uptrade-mark.svg" type="image/svg+xml">
+<meta name="robots" content="index, follow">
+<link rel="canonical" href="https://phantomghost.online/uptrade/giftcards.html">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://phantomghost.online/uptrade/giftcards.html">
+<meta property="og:site_name" content="Uptrade">
+<meta property="og:title" content="Uptrade — Sell Gift Cards for Cash">
+<meta property="og:description" content="Sell gift cards and get paid in GHS to Mobile Money or USDT.">
+<link rel="preload" href="assets/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@1&display=swap" rel="stylesheet">
+<style>
+html,body{background:#05070F!important;color:#F2F5FF}
+@font-face{font-family:'Inter';font-style:normal;font-weight:400 600;font-display:swap;src:url(assets/fonts/inter.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+:root{--bg:#05070F;--bg2:#0A0E1C;--bg3:#0D1226;--line:rgba(255,255,255,.1);--line2:rgba(255,255,255,.16);--tx:#F2F5FF;--soft:#A9B1C7;--dim:#6F7893;
+  --g:#22C55E;--v:#6C8CFF;--red:#F87171;--sans:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;--serif:'Instrument Serif',Georgia,serif;color-scheme:dark}
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+html{scroll-behavior:smooth;scroll-padding-top:84px}
+body{background:#05070F;color:var(--tx);font-family:var(--sans);line-height:1.55;-webkit-font-smoothing:antialiased;overflow-x:hidden;
+  background-image:radial-gradient(800px 480px at 82% -10%,rgba(99,84,255,.35),transparent 62%),radial-gradient(600px 400px at 0% 20%,rgba(171,159,242,.12),transparent 60%);background-repeat:no-repeat}
+a{color:inherit;text-decoration:none}
+:focus-visible{outline:2px solid var(--v);outline-offset:3px}
+.wrap{max-width:1120px;margin:0 auto;padding:0 24px}
+.num{font-variant-numeric:tabular-nums}
+
+/* nav */
+nav{position:sticky;top:0;z-index:50;background:rgba(5,7,15,.72);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.nav-in{display:flex;align-items:center;justify-content:space-between;height:68px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:600;font-size:19px;letter-spacing:-.03em;color:#fff}
+.logo i{width:30px;height:30px;border-radius:9px;background:linear-gradient(155deg,#1A2D5C,#0B1B3A 45%,var(--v));display:grid;place-items:center;flex:none}
+.logo svg{width:15px;height:15px;stroke:#fff;stroke-width:3;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.links{display:flex;align-items:center;gap:8px;font-size:13.5px}
+.links a{height:36px;padding:0 14px;border-radius:7px;display:inline-flex;align-items:center;color:#f3f3f3;border:1px solid rgba(198,198,198,.3);background:linear-gradient(105deg,#050505 0%,#1c1c1c 48%,#2c2c2c 100%);white-space:nowrap;transition:border-color .3s}
+.links a:hover{border-color:rgba(235,235,235,.85)}
+@media(max-width:820px){.links a:not(.keep){display:none}}
+
+/* buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;font:inherit;font-weight:600;font-size:14.5px;border:none;border-radius:10px;padding:13px 20px;cursor:pointer;transition:.2s;white-space:nowrap}
+.btn-solid{background:linear-gradient(180deg,#fff 0%,#e7e7e7 48%,#cfcfcf 100%);color:#111;border:1px solid #fff}
+.btn-solid:hover{transform:translateY(-1px)}
+.btn-v{background:linear-gradient(135deg,#4B39EF,#8B7CFF);color:#fff;box-shadow:0 14px 30px -14px rgba(99,84,255,.9)}
+.btn-v:hover{transform:translateY(-1px)}
+.btn-o{background:transparent;color:var(--tx);border:1px solid var(--line2)}
+.btn-o:hover{border-color:#fff}
+.btn:disabled{opacity:.55;cursor:default;transform:none!important}
+
+/* hero */
+.hero{padding:56px 0 30px}
+.hero-grid{display:grid;grid-template-columns:1.02fr .98fr;gap:44px;align-items:center}
+.badge{display:inline-flex;align-items:center;gap:9px;font-size:12.5px;color:#f2f2f2;border-radius:6px;padding:9px 14px;margin-bottom:22px;background:linear-gradient(90deg,#5a5a5a 0%,#1f1f1f 52%,#0a0a0a 100%)}
+.badge svg{width:14px;height:14px}
+h1{font-weight:600;font-size:clamp(38px,5vw,60px);line-height:1.05;letter-spacing:-.045em;max-width:14ch}
+h1 em{font-family:var(--serif);font-style:italic;font-weight:400;font-size:1.08em;color:#9a9a9a}
+.lede{margin:20px 0 0;font-size:17px;color:#9a9a9a;max-width:46ch;line-height:1.6}
+.trust{margin-top:24px;display:flex;gap:8px 20px;flex-wrap:wrap;font-size:13px;color:#9a9a9a}
+.trust span::before{content:"✓";color:#3DF0A5;margin-right:6px;font-weight:700}
+@media(max-width:900px){.hero-grid{grid-template-columns:1fr;gap:30px}h1{max-width:none}.hero{padding:40px 0 20px}}
+
+/* form card */
+.card{background:rgba(255,255,255,.045);border:1px solid var(--line);border-radius:22px;padding:22px;box-shadow:0 40px 90px -50px rgba(0,0,0,.8)}
+.card-h{font-size:12px;letter-spacing:.07em;text-transform:uppercase;color:var(--dim);font-weight:600;margin-bottom:6px}
+label.l{display:block;font-size:12.5px;color:var(--dim);margin:14px 0 6px;font-weight:500}
+.f{width:100%;background:rgba(255,255,255,.05);border:1px solid var(--line2);border-radius:12px;color:var(--tx);font:inherit;font-size:15.5px;padding:12px 13px;outline:none;transition:.2s}
+.f::placeholder{color:#6b658b}
+.f:focus{border-color:var(--v);box-shadow:0 0 0 3px rgba(108,140,255,.2)}
+select.f{appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--dim) 50%),linear-gradient(135deg,var(--dim) 50%,transparent 50%);background-position:calc(100% - 20px) 55%,calc(100% - 14px) 55%;background-size:6px 6px;background-repeat:no-repeat;padding-right:38px}
+textarea.f{min-height:84px;resize:vertical;font-size:13.5px;line-height:1.5}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.chip-btn{font:inherit;font-size:12.5px;font-weight:600;color:var(--soft);background:rgba(255,255,255,.05);border:1px solid var(--line2);border-radius:99px;padding:7px 13px;cursor:pointer;transition:.2s}
+.chip-btn:hover,.chip-btn.on{color:#fff;border-color:var(--v);background:rgba(108,140,255,.16)}
+.payout{margin-top:14px;border-radius:16px;padding:15px 16px;color:#fff;background:linear-gradient(135deg,#4B39EF,#6153FF 45%,#AB9FF2);box-shadow:0 20px 40px -24px rgba(99,84,255,.9)}
+.payout small{display:block;font-size:11.5px;text-transform:uppercase;letter-spacing:.07em;color:rgba(255,255,255,.75);font-weight:600}
+.payout b{display:block;font-size:30px;letter-spacing:-.03em;font-weight:700;margin:2px 0 2px;font-family:var(--sans)}
+.payout span{font-size:12.5px;color:rgba(255,255,255,.72)}
+.dest-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}
+.dest-opt{display:flex;align-items:center;gap:8px;border:1px solid var(--line2);border-radius:12px;padding:11px 12px;font-size:13px;cursor:pointer;margin:0;color:var(--tx);transition:.15s}
+.dest-opt:has(input:checked){border-color:var(--v);background:rgba(108,140,255,.12)}
+.dest-opt input{width:auto;margin:0;accent-color:var(--v)}
+.go{width:100%;margin-top:16px;padding:15px}
+.msg{margin-top:10px;font-size:13.5px;min-height:1em;color:var(--red)}
+.msg.ok{color:var(--g)}
+.hint{font-size:12px;color:var(--dim);margin-top:7px;min-height:1em}
+@media(max-width:420px){.dest-row{grid-template-columns:1fr}}
+
+/* success + track */
+.success{margin-top:16px;border:1px solid rgba(34,197,94,.28);background:rgba(34,197,94,.08);border-radius:16px;padding:18px}
+.success b{display:block;font-size:16px;margin-bottom:4px}
+.success p{font-size:13.5px;color:var(--soft)}
+.ref-pill{display:inline-flex;align-items:center;gap:8px;margin-top:10px;border:1px dashed rgba(255,255,255,.3);border-radius:10px;padding:8px 12px;font-weight:700;letter-spacing:.04em}
+.ref-pill button{font:inherit;font-size:12px;color:var(--v);background:none;border:none;cursor:pointer;text-decoration:underline}
+.track{margin-top:14px;display:flex;gap:8px;flex-wrap:wrap}
+.track .f{flex:1;min-width:150px}
+.track .btn{flex:none}
+
+/* sections */
+section{padding:70px 0}
+.eyebrow{font-size:12px;font-weight:600;color:#8FB0FF;letter-spacing:.08em;margin-bottom:12px;text-transform:uppercase}
+h2{font-weight:600;color:#fff;font-size:clamp(26px,3.4vw,38px);line-height:1.1;letter-spacing:-.04em;max-width:22ch}
+.sub{color:var(--soft);max-width:60ch;margin-top:12px;font-size:16px}
+.steps{margin-top:32px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.step{background:rgba(255,255,255,.03);border:1px solid var(--line);border-radius:16px;padding:24px}
+.step i{font-style:normal;font-size:12px;color:#8FB0FF;font-weight:700;letter-spacing:.06em;font-family:var(--sans)}
+.step h3{font-size:16.5px;margin:12px 0 6px;font-weight:600}
+.step p{color:var(--soft);font-size:14px}
+@media(max-width:760px){.steps{grid-template-columns:1fr}section{padding:50px 0}}
+
+.rate-list{margin-top:28px;border:1px solid var(--line);border-radius:18px;overflow:hidden;background:rgba(255,255,255,.03)}
+.rate-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:15px 20px;border-top:1px solid var(--line);font-size:14.5px}
+.rate-row:first-child{border-top:none}
+.rate-row .nm{display:flex;align-items:center;gap:12px;min-width:0}
+.rate-row .dot{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:14px;color:#fff;flex:none;background:linear-gradient(135deg,#4B39EF,#AB9FF2)}
+.rate-row .nm b{display:block;font-size:14.5px}
+.rate-row .nm span{font-size:12px;color:var(--dim)}
+.rate-row .rt{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rate-row .rt b{display:block;color:#fff;font-weight:600}
+.rate-row .rt span{font-size:12px;color:var(--dim)}
+@media(max-width:520px){.rate-row{padding:13px 14px}.rate-row .dot{width:32px;height:32px;font-size:12px}}
+
+.faq{margin-top:26px;max-width:760px;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:rgba(255,255,255,.03)}
+.faq details{border-bottom:1px solid var(--line)}.faq details:last-child{border-bottom:none}
+.faq summary{list-style:none;cursor:pointer;padding:17px 20px;font-weight:600;font-size:15px;display:flex;justify-content:space-between;gap:16px;color:#fff}
+.faq summary::-webkit-details-marker{display:none}.faq summary::after{content:"+";color:#8FB0FF;font-size:19px}
+.faq details[open] summary::after{transform:rotate(45deg)}
+.faq p{padding:0 20px 17px;color:var(--soft);font-size:14.5px}
+
+footer{background:#03050B;color:rgba(255,255,255,.55);padding:36px 0;font-size:13px;border-top:1px solid var(--line)}
+footer .in{max-width:1120px;margin:0 auto;padding:0 24px;display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap}
+footer a{color:#fff;border-bottom:1px solid rgba(255,255,255,.25)}
+footer a:hover{border-color:#fff}
+</style>
+</head>
+<body>
+<nav><div class="wrap nav-in">
+  <a class="logo" href="index.html"><i><svg viewBox="0 0 24 24"><path d="M6 8L16 8M13 5L16 8L13 11M18 16L8 16M11 13L8 16L11 19"/></svg></i>Uptrade</a>
+  <div class="links">
+    <a href="index.html">Buy</a><a href="sell.html">Sell crypto</a><a href="account.html">Wallet</a><a href="order.html">Track order</a><a class="keep" href="giftcards.html">Gift cards</a>
+  </div>
+</div></nav>
+
+<main>
+<section class="hero"><div class="wrap">
+  <div class="hero-grid">
+    <div>
+      <p class="badge"><svg viewBox="0 0 24 24" fill="#fff"><path d="M12 2.6c.55 0 .88.55 1.08 2.1.62 4.7 1.52 5.6 6.22 6.22 1.55.2 2.1.53 2.1 1.08s-.55.88-2.1 1.08c-4.7.62-5.6 1.52-6.22 6.22-.2 1.55-.53 2.1-1.08 2.1s-.88-.55-1.08-2.1c-.62-4.7-1.52-5.6-6.22-6.22C3.15 12.88 2.6 12.55 2.6 12s.55-.88 2.1-1.08c4.7-.62 5.6-1.52 6.22-6.22C11.12 3.15 11.45 2.6 12 2.6Z"/></svg>Gift cards · Amazon · Apple · Steam · more</p>
+      <h1>Sell gift cards for <em>cash.</em></h1>
+      <p class="lede">Send us your gift card code and get paid in GHS to Mobile Money — or in USDT to your wallet. Live rates, quick review.</p>
+      <div class="trust"><span>Mobile Money or USDT</span><span>Live rates</span><span>No fees to list</span><span>Order tracking</span></div>
+    </div>
+
+    <div class="card">
+      <p class="card-h">Sell a gift card</p>
+      <form id="gc-form" novalidate>
+        <label class="l" for="gc-card">Gift card</label>
+        <select class="f" id="gc-card"></select>
+
+        <label class="l" for="gc-face">Face value (USD)</label>
+        <input class="f num" id="gc-face" inputmode="decimal" autocomplete="off" placeholder="e.g. 100">
+        <div class="chips" id="gc-chips"></div>
+
+        <div class="payout" aria-live="polite">
+          <small>You receive</small>
+          <b class="num" id="gc-payout">—</b>
+          <span id="gc-rate">Choose a card and amount</span>
+        </div>
+
+        <label class="l" for="gc-code">Gift card code(s)</label>
+        <textarea class="f" id="gc-code" placeholder="Paste your code here — one per line if you have several" spellcheck="false"></textarea>
+
+        <label class="l">Get paid to</label>
+        <div class="dest-row">
+          <label class="dest-opt"><input type="radio" name="gcpay" value="momo" id="gc-momo" checked><span>Mobile Money</span></label>
+          <label class="dest-opt"><input type="radio" name="gcpay" value="usdt" id="gc-usdt"><span>USDT wallet</span></label>
+        </div>
+        <div id="gc-phone-wrap">
+          <label class="l" for="gc-phone">Mobile Money number</label>
+          <input class="f" id="gc-phone" inputmode="tel" placeholder="e.g. 0241234567" autocomplete="tel">
+        </div>
+        <div id="gc-wallet-wrap" hidden>
+          <label class="l" for="gc-wallet">USDT wallet address</label>
+          <input class="f" id="gc-wallet" placeholder="Paste your address" autocomplete="off" spellcheck="false">
+        </div>
+
+        <label class="l" for="gc-contact">Email or WhatsApp</label>
+        <input class="f" id="gc-contact" placeholder="How we reach you" autocomplete="email">
+
+        <button class="btn btn-v go" type="submit" id="gc-go">Get paid</button>
+        <p class="msg" id="gc-msg" role="alert"></p>
+      </form>
+
+      <div class="success" id="gc-success" hidden>
+        <b>Order received ✓</b>
+        <p>We're reviewing your card now. Keep your reference — we'll pay you once it checks out.</p>
+        <span class="ref-pill"><span id="gc-ref"></span><button type="button" id="gc-copy">copy</button></span>
+        <p style="margin-top:10px"><a href="#" id="gc-again" style="color:#8FB0FF;border-bottom:1px dashed currentColor">Sell another card</a></p>
+      </div>
+
+      <div class="track">
+        <input class="f" id="gc-lookup" placeholder="Track: enter reference (GC-…)" autocomplete="off" spellcheck="false">
+        <button class="btn btn-o" id="gc-lookup-btn" type="button">Track</button>
+      </div>
+      <p class="msg" id="gc-lookup-msg" role="status"></p>
+    </div>
+  </div>
+</div></section>
+
+<section style="padding-top:10px"><div class="wrap">
+  <p class="eyebrow">How it works</p>
+  <h2>Three steps to cash.</h2>
+  <div class="steps">
+    <div class="step"><i>01</i><h3>Pick the card &amp; amount</h3><p>Choose your gift card type and its face value. We show you exactly what you'll receive before you commit.</p></div>
+    <div class="step"><i>02</i><h3>Paste the code</h3><p>Enter the gift card code(s). We review the card quickly — usually within minutes.</p></div>
+    <div class="step"><i>03</i><h3>Get paid</h3><p>Once verified, we pay you to your Mobile Money number or USDT wallet.</p></div>
+  </div>
+</div></section>
+
+<section style="padding-top:10px"><div class="wrap">
+  <p class="eyebrow">Today's rates</p>
+  <h2>What your gift card is worth.</h2>
+  <p class="sub">Rates per $1 of face value, paid in GHS. They can change — the rate shown before you submit is the rate we hold for your order.</p>
+  <div class="rate-list" id="gc-rate-list"><div class="rate-row"><span>Loading rates…</span></div></div>
+</div></section>
+
+<section style="padding-top:10px"><div class="wrap">
+  <p class="eyebrow">FAQ</p>
+  <h2>Good to know.</h2>
+  <div class="faq">
+    <details><summary>How fast do I get paid?</summary><p>Most cards are checked within minutes. Once verified, your payout goes out to your Mobile Money number or USDT wallet shortly after.</p></details>
+    <details><summary>Which gift cards do you buy?</summary><p>The cards listed in the rates section above. The list can change — if you have a card that isn't shown, message us first.</p></details>
+    <details><summary>How do you calculate my payout?</summary><p>Your payout is the card's face value × the rate shown for that card. For example, a $100 Amazon card at the listed rate pays face value × rate in GHS.</p></details>
+    <details><summary>What if my card is rejected?</summary><p>If the code doesn't check out, we'll tell you and you can send a corrected code or choose another card. You're only paid for cards we can verify.</p></details>
+    <details><summary>Is this safe?</summary><p>We handle your code securely and never ask for your bank password or seed phrase. Use the order reference we give you to track the status at any time.</p></details>
+  </div>
+</div></section>
+</main>
+
+<footer><div class="in">
+  <span>© 2026 Uptrade. All rights reserved.</span>
+  <span><a href="index.html">Buy crypto</a> · <a href="sell.html">Sell crypto</a> · <a href="terms.html">Terms</a> · <a href="privacy.html">Privacy</a></span>
+</div></footer>
+<script src="config.js"></script>
+<script src="assets/support-links.js"></script>
+<script src="giftcards.js"></script>
+</body>
+</html>
