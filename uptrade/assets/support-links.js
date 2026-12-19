@@ -16,10 +16,10 @@
   style.textContent =
     ".uptrade-support{position:fixed;right:18px;bottom:18px;z-index:60;display:flex;flex-direction:column;gap:8px;align-items:flex-end;" +
     "font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif}" +
-    ".uptrade-support a{display:flex;align-items:center;gap:8px;background:#131A24;border:1px solid rgba(255,255,255,.16);color:#F3F6FA;" +
+    ".uptrade-support a{display:flex;align-items:center;gap:8px;background:var(--support-bg,#131A24);border:1px solid var(--support-line,rgba(255,255,255,.16));color:var(--support-tx,#F3F6FA);" +
     "font:600 13px/1 inherit;padding:11px 16px;border-radius:99px;text-decoration:none;box-shadow:0 8px 24px -8px rgba(0,0,0,.6);" +
     "transition:transform .15s ease,border-color .15s ease}" +
-    ".uptrade-support a:hover{transform:translateY(-2px);border-color:#3DF0A5}" +
+    ".uptrade-support a:hover{transform:translateY(-2px);border-color:var(--g,#3DF0A5)}" +
     ".uptrade-support a:active{transform:translateY(0) scale(.96)}" +
     ".uptrade-support svg{width:16px;height:16px;flex:none}" +
     "@media(max-width:480px){.uptrade-support{right:14px;bottom:14px}.uptrade-support a span{display:none}.uptrade-support a{padding:13px;border-radius:50%}}" +

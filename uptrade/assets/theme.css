@@ -1,0 +1,63 @@
+/* Uptrade theme tokens. Dark is the default; light applies only with data-theme="light"
+   (set by theme.js from the visitor's saved choice). Pages use these semantic names only. */
+:root{
+  --navy:#0B1B3A;
+  --sans:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
+  --disp:'Space Grotesk',var(--sans);
+  --r:12px;
+  --brand-grad:linear-gradient(155deg,#1A2D5C,#0B1B3A 45%,#2F5FFF);
+
+  --bg:#070D1F;--bg2:#0C1530;--bg3:#101B3B;
+  --line:rgba(150,172,235,.10);--line2:rgba(150,172,235,.18);
+  --tx:#E6EBF8;--soft:#A5B0CC;--dim:#8893B2;--head:#F5F7FE;
+  --v:#6A8DFF;--g:#34D399;--g2:#34D399;--red:#F87171;--amber:#FBBF24;--purple:#C4B5FD;
+  --btn:#2F5FFF;--btn-tx:#FFFFFF;
+  --nav-bg:rgba(7,13,31,.78);--overlay:rgba(2,5,14,.72);--glow:rgba(47,95,255,.18);--ring:rgba(106,141,255,.3);
+  --tint-v:rgba(106,141,255,.12);--tint-g:rgba(52,211,153,.10);--edge-g:rgba(52,211,153,.28);
+  --tint-a:rgba(251,191,36,.10);--edge-a:rgba(251,191,36,.28);--tint-r:rgba(248,113,113,.12);
+  --tint-p:rgba(196,181,253,.12);--tint-n:rgba(136,147,178,.14);
+  --shadow-sm:0 1px 2px rgba(0,0,0,.4);
+  --shadow-md:0 2px 6px -2px rgba(0,0,0,.5);
+  --shadow-lg:0 14px 32px -18px rgba(0,0,0,.8);
+  --shadow-pop:0 30px 70px -20px rgba(0,0,0,.75);
+  --support-bg:#101B3B;--support-line:rgba(150,172,235,.22);--support-tx:#E6EBF8;
+  color-scheme:dark;
+}
+:root[data-theme="light"]{
+  --bg:#FFFFFF;--bg2:#F2F5FC;--bg3:#FFFFFF;
+  --line:rgba(11,27,58,.1);--line2:rgba(11,27,58,.16);
+  --tx:#0B1230;--soft:#5B6478;--dim:#68718A;--head:#0B1B3A;
+  --v:#2F5FFF;--g:#15803D;--g2:#15803D;--red:#DC2626;--amber:#B45309;--purple:#6D4AFF;
+  --btn:#0B1B3A;--btn-tx:#FFFFFF;
+  --nav-bg:rgba(255,255,255,.82);--overlay:rgba(11,19,38,.5);--glow:rgba(47,95,255,.1);--ring:rgba(47,95,255,.16);
+  --tint-v:rgba(47,95,255,.07);--tint-g:rgba(21,128,61,.07);--edge-g:rgba(21,128,61,.22);
+  --tint-a:rgba(180,83,9,.08);--edge-a:rgba(180,83,9,.22);--tint-r:rgba(220,38,38,.08);
+  --tint-p:rgba(109,74,255,.08);--tint-n:rgba(91,100,120,.1);
+  --shadow-sm:0 1px 2px rgba(11,27,58,.08);
+  --shadow-md:0 2px 6px -2px rgba(11,27,58,.12);
+  --shadow-lg:0 14px 32px -18px rgba(11,27,58,.3);
+  --shadow-pop:0 30px 70px -20px rgba(11,27,58,.4);
+  --support-bg:#0B1B3A;--support-line:rgba(255,255,255,.16);--support-tx:#F3F6FA;
+  color-scheme:light;
+}
+
+/* Component display rules (.btn, .badge…) must never beat the hidden attribute. */
+[hidden]{display:none!important}
+
+/* Browser surfaces follow the palette instead of shipping defaults. */
+html{accent-color:var(--v);scrollbar-color:var(--line2) var(--bg)}
+::selection{background:var(--btn);color:var(--btn-tx)}
+input,select,textarea{caret-color:var(--v)}
+a{text-underline-offset:3px}
+
+.theme-btn{flex:none;width:36px;height:36px;border-radius:10px;border:1px solid var(--line2);background:transparent;color:var(--soft);
+  display:inline-grid;place-items:center;cursor:pointer;transition:color .2s,border-color .2s}
+.theme-btn:hover{color:var(--tx);border-color:var(--tx)}
+.theme-btn svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.theme-btn .i-moon{display:none}
+:root[data-theme="light"] .theme-btn .i-sun{display:none}
+:root[data-theme="light"] .theme-btn .i-moon{display:block}
+
+/* Sub-page header row: logo on the left, theme switch on the right. */
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:30px}
+.top .logo{margin-bottom:0}
