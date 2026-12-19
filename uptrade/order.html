@@ -5,84 +5,36 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Uptrade — Order status</title>
 <meta name="description" content="Check the status of your Uptrade order: payment, confirmation and delivery to your wallet.">
-<meta name="theme-color" content="#070D1F">
+<meta name="theme-color" content="#0A1C15">
 <link rel="icon" href="assets/uptrade-mark.svg" type="image/svg+xml">
 <meta name="robots" content="noindex, follow">
-<link rel="preload" href="assets/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="preload" href="assets/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="assets/theme.css">
 <script src="assets/theme.js"></script>
 <style>
-@font-face{font-family:'Inter';font-style:normal;font-weight:400 600;font-display:swap;src:url(assets/fonts/inter.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
-*{box-sizing:border-box;margin:0;padding:0}
-body{background:var(--bg);color:var(--tx);font-family:var(--sans);line-height:1.55;-webkit-font-smoothing:antialiased;min-height:100vh;
-  background-image:radial-gradient(1100px 560px at 78% -8%,var(--glow),transparent 62%);background-repeat:no-repeat}
-a{color:inherit;text-decoration:none}
-:focus-visible{outline:2px solid var(--v);outline-offset:3px}
-.wrap{max-width:520px;margin:0 auto;padding:40px 24px 60px}
-.num{font-variant-numeric:tabular-nums}
-.logo{display:flex;align-items:center;gap:10px;font-weight:600;font-size:18px;letter-spacing:-.03em;margin-bottom:34px}
-.logo i{width:28px;height:28px;border-radius:9px;background:var(--brand-grad);display:grid;place-items:center}
-.logo svg{width:15px;height:15px;stroke:#fff;stroke-width:3;fill:none;stroke-linecap:round;stroke-linejoin:round}
-.lookup{background:var(--bg2);border:1px solid var(--line2);border-radius:16px;padding:22px;display:flex;gap:10px}
-.lookup input{flex:1;min-width:0;background:var(--bg);border:1px solid var(--line2);border-radius:10px;color:var(--tx);font:inherit;font-size:15px;padding:12px 14px;outline:none;text-transform:uppercase}
-.lookup input:focus{border-color:var(--v)}
-.lookup button{background:var(--btn);color:var(--btn-tx);border:none;border-radius:10px;font:inherit;font-weight:600;font-size:14px;padding:0 18px;cursor:pointer}
-.card{margin-top:22px;background:linear-gradient(180deg,var(--bg3),var(--bg2));border:1px solid var(--line2);border-radius:18px;padding:26px;display:none}
-.card.show{display:block}
-.badge{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;letter-spacing:.04em;font-weight:600;text-transform:uppercase;border-radius:99px;padding:6px 14px}
-.badge i{width:7px;height:7px;border-radius:50%}
-.st-pending .badge{background:var(--tint-a);color:var(--amber)}.st-pending .badge i{background:var(--amber)}
-.st-paid .badge{background:var(--tint-g);color:var(--g)}.st-paid .badge i{background:var(--g)}
-.st-sent .badge{background:var(--tint-g);color:var(--g)}.st-sent .badge i{background:var(--g)}
-.st-manual .badge{background:var(--tint-p);color:var(--purple)}.st-manual .badge i{background:var(--purple)}
-.st-expired .badge{background:var(--tint-r);color:var(--red)}.st-expired .badge i{background:var(--red)}
-.st-notfound .badge{background:var(--tint-r);color:var(--red)}.st-notfound .badge i{background:var(--red)}
-@keyframes pulse{50%{opacity:.35}}
-.st-pending .badge i,.st-paid .badge i{animation:pulse 1.4s infinite}
-h1{font-size:23px;font-weight:700;letter-spacing:-.02em;margin-top:18px;font-family:var(--disp);color:var(--head)}
-.lede{margin-top:8px;color:var(--soft);font-size:15px;line-height:1.65}
-.pay-box{margin-top:20px;border:1px solid var(--line2);border-radius:12px;background:var(--bg);padding:16px 18px}
-.pay-row{display:flex;justify-content:space-between;align-items:baseline;padding:7px 0;font-size:14.5px;color:var(--soft)}
-.pay-row b{font-family:inherit;color:var(--tx);font-weight:600}
-.pay-row.ref b{font-size:19px;letter-spacing:.08em}
-.copy{margin-top:10px;width:100%;background:none;border:1px solid var(--line2);color:var(--soft);border-radius:8px;padding:10px;font:inherit;font-size:13px;cursor:pointer}
-.copy:hover{border-color:var(--g);color:var(--tx)}
-.pay-form-wrap{margin-top:16px}
-.pay-form-wrap label.l{display:block;font-size:12px;color:var(--dim);margin:0 0 7px;font-weight:500}
-.pay-form-wrap input{width:100%;background:var(--bg);border:1px solid var(--line2);border-radius:10px;color:var(--tx);font:inherit;font-size:15px;padding:12px 14px;outline:none}
-.pay-form-wrap input:focus{border-color:var(--v)}
-.pay-form-wrap button{width:100%;margin-top:12px;padding:13px}
-.pay-form-wrap button:disabled{opacity:.6;cursor:default}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;font:inherit;font-weight:600;font-size:14.5px;border:none;border-radius:10px;cursor:pointer;transition:transform .15s cubic-bezier(.2,.8,.2,1),opacity .15s ease}
-.btn-g{background:var(--btn);color:var(--btn-tx)}
-.btn-g:hover:not(:disabled){opacity:.92}
-.btn-g:active:not(:disabled){transform:scale(.98)}
-.method-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:4px}
-.method-opt{display:flex;align-items:center;justify-content:center;gap:7px;border:1px solid var(--line2);border-radius:10px;padding:11px 10px;font-size:13.5px;cursor:pointer;transition:.15s}
-.method-opt:has(input:checked){border-color:var(--v);background:var(--tint-v)}
-.method-opt input{width:auto;margin:0;accent-color:var(--v)}
-@media(max-width:420px){.method-row{grid-template-columns:1fr}}
-.txid{margin-top:16px;font-size:13px;word-break:break-all;color:var(--dim)}
-.txid a{color:var(--g)}
-.steps{margin-top:22px;display:flex;gap:6px}
-.steps i{flex:1;height:3px;border-radius:2px;background:var(--line2)}
+.card{margin-top:20px}
+.card:not(.show){display:none}
+.card h1{font-size:clamp(28px,7vw,36px);margin-top:16px}
+.card .lede{margin-top:10px;font-size:16px}
+.steps{margin-top:22px;display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.steps i{height:4px;border-radius:2px;background:var(--line2)}
 .steps i.on{background:var(--g)}
-.err{color:var(--red);font-size:13.5px;margin-top:10px;min-height:1em}
-.hint{margin-top:16px;font-size:12.5px;color:var(--dim)}
-.back{display:inline-block;margin-top:28px;font-size:13.5px;color:var(--dim);border-bottom:1px solid var(--line2)}
-.back:hover{color:var(--tx);border-color:var(--tx)}
+.pay-form-wrap{margin-top:20px}
+.pay-form-wrap .f{margin-top:0}
+.method-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:4px}
+@media(max-width:420px){.method-row{grid-template-columns:1fr}}
+#pay-go{width:100%;margin-top:18px}
+.txid{margin-top:16px;font-size:14px;overflow-wrap:anywhere;color:var(--soft)}
+#updated{margin-top:16px}
 </style>
 </head>
 <body>
-<div class="wrap">
-  <div class="top"><a class="logo" href="index.html"><i><svg viewBox="0 0 24 24"><path d="M6 8L16 8M13 5L16 8L13 11M18 16L8 16M11 13L8 16L11 19"/></svg></i>Uptrade</a><button class="theme-btn" type="button" data-theme-toggle aria-label="Switch to light theme"><svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"/></svg></button></div>
+<main class="shell">
+  <header class="top"><a class="logo" href="index.html" aria-label="Uptrade home"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8L16 8M13 5L16 8L13 11M18 16L8 16M11 13L8 16L11 19"/></svg></i>Uptrade</a><button class="theme-btn" type="button" data-theme-toggle aria-label="Switch to light theme"><svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"/></svg></button></header>
 
   <form class="lookup" id="lookup">
-    <input id="oid" placeholder="UPT-XXXXXX" autocomplete="off" spellcheck="false" aria-label="Order reference">
-    <button type="submit">Check</button>
+    <input class="f" id="oid" placeholder="UPT-XXXXXX" autocomplete="off" spellcheck="false" aria-label="Order reference">
+    <button class="btn btn-g" type="submit">Check</button>
   </form>
   <p class="err" id="err"></p>
 
@@ -103,18 +55,18 @@ h1{font-size:23px;font-weight:700;letter-spacing:-.02em;margin-top:18px;font-fam
     <div class="pay-form-wrap" id="pay-form-wrap" hidden>
       <form id="pay-form" novalidate>
         <div class="method-row">
-          <label class="method-opt"><input type="radio" name="pay-method" value="mobile_money" id="method-momo" checked><span>Mobile Money</span></label>
-          <label class="method-opt"><input type="radio" name="pay-method" value="bank_transfer" id="method-bank"><span>Bank</span></label>
+          <label class="dest-opt"><input type="radio" name="pay-method" value="mobile_money" id="method-momo" checked><span>Mobile Money</span></label>
+          <label class="dest-opt"><input type="radio" name="pay-method" value="bank_transfer" id="method-bank"><span>Bank</span></label>
         </div>
         <div id="momo-fields">
           <label class="l" for="pay-phone">Mobile Money number</label>
-          <input id="pay-phone" inputmode="tel" placeholder="e.g. 0241234567" autocomplete="tel">
-          <p class="hint" style="margin-top:7px">MTN, Telecel or AirtelTigo — we detect the network from your number.</p>
+          <input class="f" id="pay-phone" inputmode="tel" placeholder="e.g. 0241234567" autocomplete="tel">
+          <p class="hint">MTN, Telecel or AirtelTigo. We detect the network from your number.</p>
         </div>
         <div id="bank-fields" hidden>
           <label class="l" for="pay-email">Email</label>
-          <input id="pay-email" type="email" placeholder="you@example.com" autocomplete="email">
-          <p class="hint" style="margin-top:7px">You'll be taken to your bank to complete payment, then brought back here.</p>
+          <input class="f" id="pay-email" type="email" placeholder="you@example.com" autocomplete="email">
+          <p class="hint">You'll be taken to your bank to complete payment, then brought back here.</p>
         </div>
         <button class="btn btn-g" id="pay-go" type="submit">Pay with Mobile Money</button>
         <p class="hint" id="pay-hint"></p>
@@ -126,8 +78,8 @@ h1{font-size:23px;font-weight:700;letter-spacing:-.02em;margin-top:18px;font-fam
     <p class="hint" id="updated"></p>
   </div>
 
-  <a class="back" href="index.html">← Back to Uptrade</a>
-</div>
+  <a class="back" href="index.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 18l-6-6 6-6"/></svg>Back to Uptrade</a>
+</main>
 <script src="config.js"></script>
 <script src="assets/support-links.js"></script>
 <script src="order.js"></script>
