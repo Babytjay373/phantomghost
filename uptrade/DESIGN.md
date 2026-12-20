@@ -3,17 +3,22 @@
 Uptrade looks like the "We buy / We sell" rate board outside a forex bureau. The rate is the product, so the rate board leads every page that sells.
 
 ## Tokens (`assets/theme.css`)
-- **Theme:** dark by default. Light ("daylight") is set with `data-theme="light"` by `assets/theme.js` and saved under `uptrade_theme`.
-- **Board** (the same in both themes): `--board #123526`, `--slot #06140E` (tile cells), `--yellow #F4C430` (figures and the mark), `--board-tx #E8EDE3`, `--board-dim #9DAEA1`.
-- **Page in dark:**
-  - Surfaces: `--bg #0A1C15`, `--panel #102A20`, `--well #071510` (inputs).
-  - Text: `--tx #E8EDE3`, `--soft #B5C3B4`, `--dim #93A597`, `--head #F7F4E8`.
-  - Primary button: yellow `--btn` with board-green text.
-- **Page in light:**
-  - Warm paper `--bg #F3EFE2` and `--panel #FBF9F2`.
-  - Ink-green text `--tx #13261D`.
-  - Primary button: board green `--btn #0C2119` with yellow text.
+Owner's palette: royal blue **#2F6BFF**, near-black in dark mode and white in light mode. There is no green or yellow except the status colours.
+- **Theme:** dark by default. Light is set with `data-theme="light"` by `assets/theme.js` and saved under `uptrade_theme`.
+- **Dark:**
+  - Surfaces: `--bg #05070C`, `--panel #0B0F18`, `--well #030409` (inputs).
+  - Text: `--tx #E7ECF7`, `--soft #AAB4CA`, `--dim #8590A8`, `--head #F5F7FC`.
+  - Blue for text and focus: `--accent #5C8BFF`, `--link #6E98FF`.
+  - Buttons: `--btn #2F6BFF` with white text.
+  - Board: `--board #090C14`, `--slot #020307`, figures `--fig #6E98FF`.
+- **Light:**
+  - Surfaces: `--bg #FFFFFF`, `--bg2 #F3F6FD`.
+  - Text: `--tx #0E1526`, `--soft #475169`, `--dim #596379`.
+  - Blue: `--accent #2F6BFF`, `--link #2456D9`.
+  - Buttons: `--btn #2F6BFF` with white text.
+  - Board: `--board #F3F6FD`, white tiles, figures `--fig #1F4FD8`.
 - **Status colours:** `--g` (done), `--amber` (waiting), `--red` (failed or not found), `--purple` (manual). Each has a matching `--tint-*` background.
+- **Contrast:** every text pair is AA or better. Body text is 5.5:1 or higher; white on the blue button is 4.5:1.
 
 ## Type
 - Archivo, a variable font served from `assets/fonts/archivo.woff2`. It is the only font file.

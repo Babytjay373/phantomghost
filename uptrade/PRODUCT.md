@@ -39,7 +39,7 @@ Uptrade sets its own rate and shows it up front. The customer sees the rate and 
 ## Brand Commitments
 - The name is "Uptrade".
 - The existing arrow-exchange mark: `assets/uptrade-mark.svg`.
-- Dark theme by default.
+- Dark theme by default. Palette: royal blue #2F6BFF with near-black (dark) and white (light).
 
 ## Evidence on Hand
 - The live rate from the worker.
