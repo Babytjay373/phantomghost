@@ -69,7 +69,7 @@
     lastShown[key] = text;
     return '<span class="tiles' + (text.length > 8 ? " long" : "") + '" aria-label="' + fiat() + " " + text + '">' + out + "</span>";
   }
-  function emptyTile(label) { return '<span class="tiles muted" aria-label="' + label + '"><span class="d">—</span></span>'; }
+  function emptyTile(label) { return '<span class="tiles muted" title="' + label + '"><span class="d" aria-hidden="true">—</span><span style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">' + label + "</span></span>"; }
   function sellRate(q) {
     if (!q || !isFinite(q.ref) || !rates || !isFinite(rates.marginPct)) return null;
     // Mirrors sell.js: the payout is priced off the reference rate minus the margin. USDT only.
@@ -81,7 +81,7 @@
     var rows = [{ k: "usdt", sym: "USDT", name: "Tether", sells: true }, { k: "btc", sym: "BTC", name: "Bitcoin", sells: false }], html = "";
     rows.forEach(function (r) {
       var q = rates && rates[r.k], s = r.sells ? sellRate(q) : null;
-      html += '<tr><th scope="row">' + r.sym + "<small>" + r.name + "</small></th>" +
+      html += '<tr><th scope="row"><div class="coin"><span class="coin-ic ' + r.k + '" aria-hidden="true">' + (r.k === "usdt" ? "T" : "B") + "</span><div>" + r.sym + "<small>" + r.name + "</small></div></div></th>" +
         "<td>" + (q && isFinite(q.buy) ? tilesHtml(r.k + "b", f2(q.buy)) : emptyTile(rates ? "Quote on request" : "Unavailable")) + "</td>" +
         "<td>" + (s ? tilesHtml(r.k + "s", f2(s)) : emptyTile(r.sells ? "Unavailable" : "Not offered")) + "</td></tr>";
     });

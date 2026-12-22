@@ -8,7 +8,7 @@
   function apply(theme) {
     root.setAttribute("data-theme", theme);
     var meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute("content", theme === "light" ? "#FFFFFF" : "#05070C");
+    if (meta) meta.setAttribute("content", theme === "light" ? "#F5F7FB" : "#111111");
     var btns = document.querySelectorAll("[data-theme-toggle]");
     for (var i = 0; i < btns.length; i++) {
       btns[i].setAttribute("aria-label", theme === "light" ? "Switch to dark theme" : "Switch to light theme");
