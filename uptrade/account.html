@@ -2,56 +2,184 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Uptrade — My balance</title>
-<meta name="description" content="Verify once to keep coins you buy in your Uptrade balance, convert between USDT and Bitcoin, and withdraw to any wallet whenever you like.">
-<meta name="theme-color" content="#111111">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Uptrade — Wallet</title>
+<meta name="description" content="Your Uptrade wallet: see your USDT and Bitcoin balance, buy, sell, convert and withdraw.">
+<meta name="theme-color" content="#0A0714">
 <link rel="icon" href="assets/uptrade-mark.svg" type="image/svg+xml">
 <meta name="robots" content="noindex, follow">
 <link rel="canonical" href="https://phantomghost.online/uptrade/account.html">
 <link rel="preload" href="assets/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="assets/theme.css">
-<script src="assets/theme.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
-.card{margin-top:16px}
-.shell>.card:first-of-type{margin-top:28px}
-.card .btn{margin-top:16px}
-.card .btn-block{width:100%}
-.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-@media(max-width:420px){.row2{grid-template-columns:1fr}}
-.key-row{display:flex;align-items:center;gap:10px;background:var(--well);border:none;border-radius:var(--r-field);padding:8px 8px 8px 14px;margin-top:14px}
-.key-row code{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;color:var(--head)}
-.key-row .btn{margin-top:0;flex:none}
-.switch-key{margin-top:14px;font-size:14.5px;color:var(--link);text-decoration:underline;text-underline-offset:3px;cursor:pointer;display:inline-block}
-.bal-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:16px}
-.bal{padding:14px 16px;border-radius:var(--r-field);background:var(--raised)}
-:root[data-theme="light"] .bal{background:var(--bg2)}
-.bal b{display:block;font-size:14px;font-weight:500;color:var(--soft)}
-.bal>div{display:block;margin-top:4px;font-size:24px;letter-spacing:-.02em;font-weight:700;color:var(--head);min-height:32px;overflow-wrap:anywhere}
-.shimmer{background:linear-gradient(90deg,var(--skel) 25%,var(--skel-hi) 37%,var(--skel) 63%);background-size:400% 100%;animation:shimmer 1.4s ease infinite;border-radius:8px;height:28px!important;max-width:120px}
+html,body{background:#0A0714!important;color:#F5F3FF}
+@font-face{font-family:'Inter';font-style:normal;font-weight:400 600;font-display:swap;src:url(assets/fonts/inter.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+:root{--bg:#0A0714;--bg2:#120D22;--bg3:#161028;--line:rgba(255,255,255,.1);--line2:rgba(255,255,255,.16);--tx:#F5F3FF;--soft:#B3ADCC;--dim:#807A9C;
+  --g:#3DF0A5;--v:#8B7CFF;--v2:#AB9FF2;--red:#FF6B7A;--amber:#FBBF24;--r:18px;
+  --sans:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;--disp:'Space Grotesk',var(--sans);color-scheme:dark}
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+html{scroll-behavior:smooth;scroll-padding-top:20px}
+body{background:#0A0714;color:var(--tx);font-family:var(--sans);line-height:1.55;-webkit-font-smoothing:antialiased;min-height:100vh;
+  background-image:radial-gradient(900px 600px at 50% -12%,rgba(109,91,255,.5),transparent 62%),radial-gradient(600px 420px at 104% 12%,rgba(171,159,242,.2),transparent 60%);background-repeat:no-repeat}
+a{color:inherit;text-decoration:none}
+button{font:inherit}
+:focus-visible{outline:2px solid var(--v2);outline-offset:3px}
+.wrap{max-width:520px;margin:0 auto;padding:26px 22px 70px}
+.num{font-variant-numeric:tabular-nums}
+
+/* header */
+.w-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:20px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:600;font-size:18px;letter-spacing:-.03em;color:#fff}
+.logo i{width:30px;height:30px;border-radius:9px;background:linear-gradient(155deg,#4B39EF,#8B7CFF);display:grid;place-items:center}
+.logo svg{width:15px;height:15px;stroke:#fff;stroke-width:3;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.chip{font-size:11.5px;font-weight:600;letter-spacing:.04em;color:#C9C2EE;background:rgba(139,124,255,.14);border:1px solid rgba(139,124,255,.3);border-radius:99px;padding:5px 11px;white-space:nowrap}
+
+/* wallet hero (Phantom-style) */
+.wallet-hero{position:relative;overflow:hidden;border-radius:26px;padding:22px;color:#fff;
+  background:linear-gradient(135deg,#4B39EF 0%,#6153FF 42%,#AB9FF2 100%);
+  box-shadow:0 34px 70px -30px rgba(89,70,255,.75),inset 0 1px 0 rgba(255,255,255,.28)}
+.wallet-hero::before{content:"";position:absolute;width:260px;height:260px;border-radius:50%;right:-90px;top:-110px;background:radial-gradient(circle,rgba(255,255,255,.35),transparent 65%);pointer-events:none}
+.wallet-hero::after{content:"";position:absolute;width:200px;height:200px;border-radius:50%;left:-80px;bottom:-120px;background:radial-gradient(circle,rgba(255,255,255,.16),transparent 65%);pointer-events:none}
+.wallet-hero{background:linear-gradient(135deg,#4B39EF,#6153FF 40%,#AB9FF2 70%,#6D5BFF);background-size:220% 220%;animation:heroShift 16s ease-in-out infinite}
+@keyframes heroShift{0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}
+.wallet-hero::before{animation:orbFloat 9s ease-in-out infinite}
+.wallet-hero::after{animation:orbFloat 12s ease-in-out infinite reverse}
+@keyframes orbFloat{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(-16px,18px) scale(1.1)}}
+.wh-shine{position:absolute;top:0;left:-45%;width:42%;height:100%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.22),transparent);transform:skewX(-18deg);animation:sweep 7s ease-in-out infinite;pointer-events:none}
+@keyframes sweep{0%,58%{left:-45%}82%,100%{left:135%}}
+.wh-live i{animation:livePulse 1.9s ease-out infinite}
+@keyframes livePulse{0%{box-shadow:0 0 0 0 rgba(61,240,165,.55)}70%{box-shadow:0 0 0 9px rgba(61,240,165,0)}100%{box-shadow:0 0 0 0 rgba(61,240,165,0)}}
+.wh-top{position:relative;display:flex;align-items:center;justify-content:space-between;font-size:12.5px;color:rgba(255,255,255,.85)}
+.wh-live{display:inline-flex;align-items:center;gap:6px}
+.wh-live i{width:6px;height:6px;border-radius:50%;background:#3DF0A5;box-shadow:0 0 8px #3DF0A5}
+.wh-total{position:relative;font-family:var(--disp);font-size:40px;font-weight:700;letter-spacing:-.035em;margin:8px 0 2px;line-height:1.1}
+.wh-sub{position:relative;font-size:12.5px;color:rgba(255,255,255,.72)}
+.wh-actions{position:relative;display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:18px}
+.act{display:flex;flex-direction:column;align-items:center;gap:6px;padding:11px 6px;border-radius:15px;color:#fff;font-size:12px;font-weight:600;
+  background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.2);transition:.2s}
+.act:hover{background:rgba(255,255,255,.26);transform:translateY(-1px)}
+.act-ic{width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.2);display:grid;place-items:center;transition:transform .25s cubic-bezier(.2,.8,.2,1)}
+.act:hover .act-ic{transform:scale(1.12) rotate(-8deg)}
+.act-ic svg{width:16px;height:16px;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+/* generic cards */
+@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+.wrap>.card:nth-of-type(3){animation-delay:.04s}
+.wrap>.card:nth-of-type(4){animation-delay:.08s}
+.wrap>.card:nth-of-type(5){animation-delay:.12s}
+.wrap>.card:nth-of-type(6){animation-delay:.16s}
+.wrap>.card:nth-of-type(7){animation-delay:.20s}
+.wrap>.card:nth-of-type(8){animation-delay:.24s}
+.card{margin-top:14px;background:rgba(255,255,255,.045);border:1px solid var(--line);border-radius:20px;padding:20px;animation:rise .4s cubic-bezier(.2,.8,.2,1) both}
+.card-h{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.card-h h2{font-size:14px;font-weight:600;letter-spacing:.02em;text-transform:uppercase;color:var(--soft)}
+.card-sub{margin-top:4px;color:var(--dim);font-size:13px;line-height:1.55}
+
+@keyframes badgepop{0%{transform:scale(.7);opacity:0}60%{transform:scale(1.08)}100%{transform:scale(1);opacity:1}}
+.badge{display:inline-flex;align-items:center;gap:7px;font-size:11px;letter-spacing:.05em;font-weight:600;text-transform:uppercase;border-radius:99px;padding:5px 11px;white-space:nowrap;animation:badgepop .35s cubic-bezier(.2,.8,.2,1) both}
+.badge i{width:6px;height:6px;border-radius:50%;flex:none}
+@keyframes pulse{50%{opacity:.35}}
+.b-none{background:rgba(255,255,255,.08);color:var(--dim)}.b-none i{background:var(--dim)}
+.b-pending,.b-in_review{background:rgba(251,191,36,.12);color:var(--amber)}.b-pending i,.b-in_review i{background:var(--amber);box-shadow:0 0 8px var(--amber);animation:pulse 1.4s infinite}
+.b-approved{background:rgba(61,240,165,.12);color:var(--g)}.b-approved i{background:var(--g);box-shadow:0 0 8px var(--g)}
+.b-declined{background:rgba(255,107,122,.12);color:var(--red)}.b-declined i{background:var(--red)}
+
+/* asset rows */
+.asset-row{display:flex;align-items:center;gap:13px;padding:14px 0;border-top:1px solid var(--line);transition:transform .25s cubic-bezier(.2,.8,.2,1)}
+.asset-row:hover{transform:translateX(3px)}
+.asset-row:first-of-type{border-top:none;padding-top:6px}
+.coin-ic{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:17px;flex:none;color:#fff}
+.coin-ic.usdt{background:linear-gradient(135deg,#26A17B,#178A63)}
+.coin-ic.btc{background:linear-gradient(135deg,#F7931A,#C96F00)}
+.asset-meta{flex:1;min-width:0}
+.asset-meta b{display:block;font-size:15px;letter-spacing:-.01em}
+.asset-meta span{font-size:12px;color:var(--dim)}
+.asset-amt{text-align:right;min-width:0}
+.asset-amt #bal-usdt,.asset-amt #bal-btc{display:block;font-family:var(--disp);font-size:17px;font-weight:600;letter-spacing:-.02em}
+.asset-amt .num span{font:inherit}
+.shimmer{background:linear-gradient(90deg,rgba(255,255,255,.08) 25%,rgba(255,255,255,.18) 37%,rgba(255,255,255,.08) 63%);background-size:400% 100%;animation:shimmer 1.4s ease infinite;border-radius:6px;height:20px;width:78px;margin-left:auto}
 @keyframes shimmer{0%{background-position:100% 50%}100%{background-position:0 50%}}
-.card-h .btn{margin-top:0}
-.swap-row{display:flex;align-items:center;gap:8px;margin-top:16px}
-.swap-row .pair{flex:1;display:flex;align-items:center;justify-content:center;gap:12px;min-height:50px;font-size:16px;font-weight:700;color:var(--head);background:var(--well);border:none;border-radius:var(--r-field);padding:10px}
-.pair .arr{width:18px;height:18px;stroke:var(--soft);stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round}
-.swap-btn{flex:none;width:50px;height:50px;border-radius:50%;background:var(--btn2);border:none;color:var(--head);cursor:pointer;display:grid;place-items:center;transition:border-color .2s,transform .35s var(--ease)}
-.swap-btn svg{width:20px;height:20px;stroke:currentColor;stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round}
-.swap-btn:hover{background:var(--btn2-hover)}
-.swap-btn:active{transform:rotate(180deg)}
-label.l .maxlink{float:right;font-size:14px;color:var(--link);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
-.success-box{margin-top:14px;border:1px solid var(--edge-g);background:var(--tint-g);border-radius:var(--r-field);padding:14px;font-size:14.5px;overflow-wrap:anywhere}
+
+/* inputs / buttons */
+label.l{display:block;font-size:12.5px;color:var(--dim);margin:14px 0 7px;font-weight:500}
+.f{width:100%;background:rgba(255,255,255,.05);border:1px solid var(--line2);border-radius:12px;color:var(--tx);font:inherit;font-size:15px;padding:12px 13px;outline:none;transition:.2s}
+.f::placeholder{color:#6b658b}
+.f:focus{border-color:var(--v2);box-shadow:0 0 0 3px rgba(139,124,255,.22)}
+select.f{appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--dim) 50%),linear-gradient(135deg,var(--dim) 50%,transparent 50%);background-position:calc(100% - 20px) 55%,calc(100% - 14px) 55%;background-size:6px 6px;background-repeat:no-repeat;padding-right:38px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;font:inherit;font-weight:600;font-size:14px;border:none;border-radius:12px;padding:12px 16px;cursor:pointer;transition:transform .15s,opacity .15s;width:100%}
+.btn-v{background:linear-gradient(135deg,#4B39EF,#8B7CFF);color:#fff;box-shadow:0 14px 30px -14px rgba(99,84,255,.9)}
+.btn-v:hover:not(:disabled){transform:translateY(-1px)}
+.btn-o{background:rgba(255,255,255,.05);color:var(--tx);border:1px solid var(--line2)}
+.btn-o:hover:not(:disabled){border-color:rgba(255,255,255,.4)}
+.btn-sm{padding:9px 13px;font-size:12.5px;width:auto;min-height:38px}
+.btn:active:not(:disabled){transform:scale(.97)}
+.btn:disabled{opacity:.5;cursor:default;transform:none!important;box-shadow:none!important}
+.btn .spin{width:14px;height:14px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:spin .6s linear infinite;display:none}
+.btn.loading .spin{display:inline-block}
+.btn.loading .lbl{opacity:.75}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+.msg{margin-top:10px;font-size:13px;min-height:1em;color:var(--red)}
+.msg.ok{color:var(--g)}.msg.info{color:var(--soft)}
+.hint{font-size:12px;color:var(--dim);margin-top:7px;min-height:1em}
+.hint.bad{color:var(--red)}.hint.ok{color:var(--g)}
+
+.key-row{display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.05);border:1px solid var(--line2);border-radius:12px;padding:10px 12px;margin-top:4px}
+.key-row code{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;color:var(--soft)}
+.key-row button{flex:none;width:auto}
+.key-warn{margin-top:10px;display:flex;gap:8px;font-size:12px;color:var(--soft);background:rgba(251,191,36,.07);border:1px solid rgba(251,191,36,.22);border-radius:10px;padding:10px 12px}
+.key-warn b{color:var(--amber);font-weight:600}
+.switch-key{margin-top:10px;font-size:12.5px;color:var(--dim);border-bottom:1px dashed var(--line2);cursor:pointer;display:inline-block}
+.switch-key:hover{color:var(--tx)}
+
+.card#kyc-card{background:rgba(255,255,255,.045)}
+.card#kyc-start .btn-g{background:linear-gradient(135deg,#4B39EF,#8B7CFF);color:#fff}
+
+.swap-row{display:flex;align-items:center;gap:10px;margin-top:10px}
+.swap-row .pair{flex:1;display:flex;align-items:center;justify-content:center;gap:10px;font-size:14px;font-weight:600;background:rgba(255,255,255,.05);border:1px solid var(--line2);border-radius:12px;padding:12px}
+.swap-btn{flex:none;width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.06);border:1px solid var(--line2);color:var(--tx);cursor:pointer;display:grid;place-items:center;transition:transform .25s,color .2s,border-color .2s}
+.swap-btn:hover{border-color:var(--v2);color:var(--v2);transform:rotate(180deg)}
+.maxlink{font-size:12px;color:var(--v2);cursor:pointer;float:right;margin-top:-20px}
+.maxlink:hover{text-decoration:underline}
+
+.success-box{margin-top:14px;border:1px solid rgba(61,240,165,.25);background:rgba(61,240,165,.08);border-radius:12px;padding:14px;font-size:13px;animation:popIn .35s cubic-bezier(.2,.8,.2,1) both}
+@keyframes popIn{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
 .success-box b{color:var(--g)}
+
+.back{display:inline-block;margin-top:24px;font-size:13px;color:var(--dim);border-bottom:1px solid var(--line2)}
+.back:hover{color:var(--tx);border-color:var(--tx)}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
-<main class="shell">
-  <header class="top"><a class="logo" href="index.html" aria-label="Uptrade home"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8L16 8M13 5L16 8L13 11M18 16L8 16M11 13L8 16L11 19"/></svg></i>Uptrade</a><button class="theme-btn" type="button" data-theme-toggle aria-label="Switch to light theme"><svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"/></svg></button></header>
-  <h1>My balance</h1>
-  <p class="lede">Verify once to keep coins you buy in your Uptrade balance instead of sending them out, convert between USDT and Bitcoin, and withdraw to any wallet whenever you like.</p>
+<div class="wrap">
+  <div class="w-head">
+    <a class="logo" href="index.html"><i><svg viewBox="0 0 24 24"><path d="M6 8L16 8M13 5L16 8L13 11M18 16L8 16M11 13L8 16L11 19"/></svg></i>Uptrade</a>
+    <span class="chip">Ghana · GHS</span>
+  </div>
 
+  <!-- wallet hero -->
+  <div class="wallet-hero">
+    <span class="wh-shine" aria-hidden="true"></span>
+    <div class="wh-top"><span>Total balance</span><span class="wh-live"><i></i>Live</span></div>
+    <div class="wh-total num" id="wallet-total">—</div>
+    <div class="wh-sub">USDT + Bitcoin held in your Uptrade wallet</div>
+    <div class="wh-actions">
+      <a class="act" href="index.html#buy"><span class="act-ic"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span>Buy</a>
+      <a class="act" href="sell.html"><span class="act-ic"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></span>Sell</a>
+      <a class="act" href="#convert-card"><span class="act-ic"><svg viewBox="0 0 24 24"><path d="M4 8h13l-3-3M20 16H7l3 3"/></svg></span>Convert</a>
+      <a class="act" href="#withdraw-card"><span class="act-ic"><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg></span>Withdraw</a>
+    </div>
+  </div>
+
+  <!-- Account key -->
   <div class="card" id="key-card" hidden>
     <div class="card-h"><h2>Your account key</h2></div>
-    <p class="card-sub">Copy this into the "Convert to…" box on the buy page. Keep it safe: anyone with it can use your verification.</p>
+    <p class="card-sub">Copy this into the "Convert to…" box on the buy page. Keep it safe — anyone with it can use your verification.</p>
     <div class="key-row"><code id="key-value"></code><button class="btn btn-o btn-sm" id="key-copy" type="button">Copy</button></div>
     <a class="switch-key" id="switch-key" tabindex="0">Use a different account key</a>
   </div>
@@ -60,49 +188,59 @@ label.l .maxlink{float:right;font-size:14px;color:var(--link);text-decoration:un
     <p class="card-sub">If you've done this before, enter your account key to pick up your balance instead of starting over.</p>
     <label class="l" for="paste-key">Account key</label>
     <input class="f" id="paste-key" placeholder="ak_…" autocomplete="off" spellcheck="false">
-    <button class="btn btn-o btn-block" id="paste-go">Use this key</button>
+    <button class="btn btn-o" id="paste-go" style="margin-top:10px">Use this key</button>
     <p class="msg" id="paste-msg" role="alert"></p>
   </div>
 
+  <!-- Balance / assets -->
+  <div class="card" id="balance-card" hidden>
+    <div class="card-h"><h2>Assets</h2><button class="btn btn-o btn-sm" id="bal-refresh" type="button">↻ Refresh</button></div>
+    <div class="asset-row">
+      <div class="coin-ic usdt">₮</div>
+      <div class="asset-meta"><b>USDT</b><span>Tether USD</span></div>
+      <div class="asset-amt"><span id="bal-usdt" class="shimmer"></span></div>
+    </div>
+    <div class="asset-row">
+      <div class="coin-ic btc">₿</div>
+      <div class="asset-meta"><b>Bitcoin</b><span>BTC</span></div>
+      <div class="asset-amt"><span id="bal-btc" class="shimmer"></span></div>
+    </div>
+    <p class="card-sub" style="margin-top:14px">Buying on the <a href="index.html" style="color:var(--v2);border-bottom:1px dashed currentColor">buy page</a> and choosing "Keep in my Uptrade balance" is how coins land here.</p>
+  </div>
+
+  <!-- KYC -->
   <div class="card" id="kyc-card">
     <div class="card-h"><h2>Verification</h2><span class="badge" id="kyc-badge" hidden><i></i><span id="kyc-badge-t">—</span></span></div>
-    <p class="card-sub" id="kyc-sub">A one-time ID check from our payment partner keeps balances safe. It takes a couple of minutes.</p>
+    <p class="card-sub" id="kyc-sub">Verify your identity once to unlock your wallet. It only takes a couple of minutes.</p>
     <div id="kyc-start">
       <label class="l" for="start-email">Email</label>
       <input class="f" id="start-email" type="email" placeholder="you@email.com" autocomplete="email">
-      <button class="btn btn-g btn-block" id="start-go"><span class="spin"></span><span class="lbl">Start verification</span></button>
+      <button class="btn btn-v" id="start-go" style="margin-top:14px"><span class="spin"></span><span class="lbl">Start verification</span></button>
     </div>
-    <a class="btn btn-g btn-block" id="kyc-redirect" target="_blank" rel="noopener" hidden>Continue verification<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 01-1 1H5a1 1 0 01-1-1V7a1 1 0 011-1h5"/></svg></a>
-    <button class="btn btn-o btn-block" id="kyc-refresh" hidden><span class="spin"></span><span class="lbl">I've finished, check status</span></button>
-    <button class="btn btn-o btn-block" id="kyc-retry" hidden><span class="spin"></span><span class="lbl">Try verification again</span></button>
+    <a class="btn btn-v" id="kyc-redirect" style="margin-top:14px" target="_blank" rel="noopener" hidden>Continue verification ↗</a>
+    <button class="btn btn-o" id="kyc-refresh" style="margin-top:10px" hidden><span class="spin"></span><span class="lbl">I've finished — check status</span></button>
+    <button class="btn btn-o" id="kyc-retry" style="margin-top:10px" hidden><span class="spin"></span><span class="lbl">Try verification again</span></button>
     <p class="msg" id="kyc-msg" role="alert"></p>
   </div>
 
-  <div class="card" id="balance-card" hidden>
-    <div class="card-h"><h2>Your balance</h2><button class="btn btn-o btn-sm" id="bal-refresh" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 10-2.3 5.7M20 4v7h-7"/></svg>Refresh</button></div>
-    <div class="bal-grid">
-      <div class="bal"><b>USDT</b><div id="bal-usdt" class="shimmer"></div></div>
-      <div class="bal"><b>Bitcoin</b><div id="bal-btc" class="shimmer"></div></div>
-    </div>
-    <p class="card-sub">Buying on the <a class="link" href="index.html">buy page</a> and choosing "Keep in my Uptrade balance" is how coins land here.</p>
-  </div>
-
+  <!-- Convert -->
   <div class="card" id="convert-card" hidden>
     <div class="card-h"><h2>Convert</h2></div>
-    <p class="card-sub">Swap between coins already in your balance, instantly, at Uptrade's own unmarked rate. There's no extra margin, since you paid it once already.</p>
+    <p class="card-sub">Swap between coins already in your balance, instantly, at Uptrade's own unmarked rate — no extra margin, since you paid that once already.</p>
     <div class="swap-row">
-      <div class="pair" id="conv-pair"><span id="conv-from">USDT</span><svg viewBox="0 0 24 24" aria-hidden="true" class="arr"><path d="M5 12h14M13 6l6 6-6 6"/></svg><span id="conv-to">BTC</span></div>
-      <button class="swap-btn" id="conv-swap" type="button" aria-label="Swap direction" title="Swap direction"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h11l-3-3M17 17H6l3 3"/></svg></button>
+      <div class="pair" id="conv-pair"><span id="conv-from">USDT</span><span>→</span><span id="conv-to">BTC</span></div>
+      <button class="swap-btn" id="conv-swap" type="button" aria-label="Swap direction" title="Swap direction">⇄</button>
     </div>
     <label class="l" for="conv-amt">Amount <span class="maxlink" id="conv-max">Use max</span></label>
     <input class="f num" id="conv-amt" inputmode="decimal" autocomplete="off">
-    <button class="btn btn-g btn-block" id="conv-go"><span class="spin"></span><span class="lbl">Convert</span></button>
+    <button class="btn btn-v" id="conv-go" style="margin-top:14px"><span class="spin"></span><span class="lbl">Convert</span></button>
     <p class="msg" id="conv-msg" role="alert"></p>
   </div>
 
+  <!-- Withdraw -->
   <div class="card" id="withdraw-card" hidden>
     <div class="card-h"><h2>Withdraw</h2></div>
-    <p class="card-sub">Send a held coin out to any wallet. We'll ask Morapay to buy and send it the moment you confirm.</p>
+    <p class="card-sub">Send a held coin out to any wallet. We'll send it to your wallet the moment you confirm.</p>
     <div class="row2">
       <div>
         <label class="l" for="wd-coin">Coin</label>
@@ -116,22 +254,48 @@ label.l .maxlink{float:right;font-size:14px;color:var(--link);text-decoration:un
     <label class="l" for="wd-wallet">Destination wallet</label>
     <input class="f" id="wd-wallet" placeholder="Paste the wallet address" autocomplete="off" spellcheck="false">
     <p class="hint" id="wd-hint">Double-check the address and network. Crypto sent to a wrong address can't be recovered.</p>
-    <button class="btn btn-g btn-block" id="wd-go"><span class="spin"></span><span class="lbl">Withdraw</span></button>
+    <button class="btn btn-v" id="wd-go" style="margin-top:14px"><span class="spin"></span><span class="lbl">Withdraw</span></button>
     <p class="msg" id="wd-msg" role="alert"></p>
     <div class="success-box" id="wd-success" hidden></div>
   </div>
 
-  <a class="back" href="index.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 18l-6-6 6-6"/></svg>Back to Uptrade</a>
-</main>
-<nav class="tabbar" aria-label="Main">
-  <a href="index.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1v-9.5z"/></svg>Home</a>
-  <a href="index.html#buy"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Buy</a>
-  <a href="sell.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg>Sell</a>
-  <a href="order.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 21l-4.3-4.3M11 18a7 7 0 100-14 7 7 0 000 14z"/></svg>Track</a>
-  <a href="account.html" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 21v-1a5 5 0 00-5-5H9a5 5 0 00-5 5v1M12 11a4 4 0 100-8 4 4 0 000 8z"/></svg>Account</a>
-</nav>
+  <a class="back" href="index.html">← Back to Uptrade</a>
+</div>
 <script src="config.js"></script>
 <script src="assets/support-links.js"></script>
 <script src="account.js"></script>
+<script>
+/* wallet total: balance values (loaded by account.js) x live reference rates */
+(function(){
+  var CFG=window.UPTRADE||{}, rates=null;
+  function num(s){ return parseFloat(String(s||'').replace(/[^0-9.]/g,''))||0; }
+  var shown=0, lastTarget=null;
+  function fmt(n,f){ return f+' '+n.toLocaleString('en-US',{maximumFractionDigits:2}); }
+  function tweenTo(target,fiat){
+    var out=document.getElementById('wallet-total'); if(!out) return;
+    if(!target){ out.textContent='—'; shown=0; return; }
+    if(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches){ out.textContent=fmt(target,fiat); shown=target; return; }
+    var start=shown, t0=performance.now(), dur=700;
+    function step(now){
+      var p=Math.min(1,(now-t0)/dur), e=1-Math.pow(1-p,3);
+      out.textContent=fmt(start+(target-start)*e,fiat);
+      if(p<1) requestAnimationFrame(step); else shown=target;
+    }
+    requestAnimationFrame(step);
+  }
+  function paint(){
+    var out=document.getElementById('wallet-total'); if(!out||!rates) return;
+    var u=num(document.getElementById('bal-usdt')&&document.getElementById('bal-usdt').textContent);
+    var b=num(document.getElementById('bal-btc')&&document.getElementById('bal-btc').textContent);
+    var total=u*(rates.usdt&&rates.usdt.ref||0)+b*(rates.btc&&rates.btc.ref||0);
+    var fiat=rates.fiat||'GHS';
+    if(lastTarget===total) return; lastTarget=total; tweenTo(total,fiat);
+  }
+  if(CFG.ratesUrl){ fetch(CFG.ratesUrl).then(function(r){return r.json();}).then(function(d){ rates=d; paint(); }).catch(function(){}); }
+  var mo=new MutationObserver(paint);
+  ['bal-usdt','bal-btc'].forEach(function(id){ var el=document.getElementById(id); if(el) mo.observe(el,{childList:true,characterData:true,subtree:true}); });
+  setInterval(paint,4000);
+})();
+</script>
 </body>
 </html>

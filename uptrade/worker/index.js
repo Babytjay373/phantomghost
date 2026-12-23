@@ -23,6 +23,7 @@
 import { getRates } from "./rates.js";
 import { validateOrder, newOrder, isExpired } from "./orders.js";
 import { validateSellOrder, checkSellBounds, newSellOrder, isSellExpired } from "./sell.js";
+import { getGiftcardRates, validateGiftcardOrder, newGiftcardOrder } from "./giftcards.js";
 import { createCheckout, createQuote, createBuy, createCryptoCollection, createSell, createRecipient, createPayout, verifyMorapayWebhook } from "./morapay.js";
 import { startKycSession, readKycSession } from "./kyc.js";
 import { makeAccountKey, parseBalance, emptyBalance, creditBalance, debitBalance, convertBalance, isKycApproved } from "./ledger.js";
@@ -176,6 +177,30 @@ async function handleGetSellOrder(id, env) {
     payoutFiatAmount: order.payoutFiatAmount, payCurrency: order.fiat,
     payoutTxid: order.payoutTxid || null
   }, 200, cors(env));
+}
+
+function giftcardKey(id) { return "gc:" + id; }
+
+/* Gift cards: a customer sends us a card code and picks how to be paid (Mobile Money or USDT).
+   Orders arrive as "awaiting_review" — a human checks the card, then marks it paid (see the
+   operator notes in worker/README.md). Rates come from giftcards.js (manual table). */
+async function handleCreateGiftcardOrder(req, env) {
+  if (await rateLimited(env, req, "giftcard", 10, 300)) return json({ error: "Too many requests, slow down and try again shortly." }, 429, cors(env));
+  var body;
+  try { body = await req.json(); } catch (e) { return json({ error: "Bad request body." }, 400, cors(env)); }
+  var v = validateGiftcardOrder(body);
+  if (!v.ok) return json({ error: v.error }, 400, cors(env));
+  var order = newGiftcardOrder(v, env);
+  await env.ORDERS.put(giftcardKey(order.id), JSON.stringify(order), { expirationTtl: 60 * 60 * 24 * 30 });
+  await alert(env, "New gift card order " + order.id, order.cardName + " $" + order.faceUsd + " -> pay " + order.payoutFiat + " " + order.payoutCurrency + " via " + order.payoutMethod + ". Contact: " + order.contact + ". Review in KV key gc:" + order.id + " (card code is stored there, not in this alert).", "default");
+  return json({ id: order.id, status: order.status, card: order.card, cardName: order.cardName, faceUsd: order.faceUsd, rate: order.rate, payoutFiat: order.payoutFiat, payoutCurrency: order.payoutCurrency, payoutMethod: order.payoutMethod, createdAt: order.createdAt }, 200, cors(env));
+}
+
+async function handleGetGiftcardOrder(id, env) {
+  var raw = await env.ORDERS.get(giftcardKey(id));
+  if (!raw) return json({ error: "Gift card order not found." }, 404, cors(env));
+  var o = JSON.parse(raw);
+  return json({ id: o.id, status: o.status, card: o.card, cardName: o.cardName, faceUsd: o.faceUsd, rate: o.rate, payoutFiat: o.payoutFiat, payoutCurrency: o.payoutCurrency, payoutMethod: o.payoutMethod, createdAt: o.createdAt }, 200, cors(env));
 }
 
 /* Runs once the customer's crypto deposit is confirmed: sells it at Morapay's own rate (settling
@@ -505,6 +530,13 @@ export default {
     if (req.method === "OPTIONS") return new Response(null, { headers: cors(env) });
     var url = new URL(req.url);
     if (req.method === "GET" && url.pathname === "/rates") return handleRates(req, env, ctx);
+    if (req.method === "GET" && url.pathname === "/giftcard-rates") return json(getGiftcardRates(env), 200, cors(env));
+    if (req.method === "POST" && url.pathname === "/giftcard-order") return handleCreateGiftcardOrder(req, env);
+    var gcm = url.pathname.match(/^\/giftcard-order\/(GC-[A-Z0-9]+)$/);
+    if (req.method === "GET" && gcm) {
+      if (await rateLimited(env, req, "gc-order", 30, 300)) return json({ error: "Too many requests, slow down and try again shortly." }, 429, cors(env));
+      return handleGetGiftcardOrder(gcm[1], env);
+    }
     if (req.method === "POST" && url.pathname === "/order") return handleCreateOrder(req, env);
     var m = url.pathname.match(/^\/order\/([A-Za-z0-9-]+)$/);
     if (req.method === "GET" && m) {

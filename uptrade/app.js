@@ -18,7 +18,7 @@
   var rates = null, fetchedAt = 0;
 
   var coinSel = $("#coin");
-  COINS.forEach(function (c, i) { var o = document.createElement("option"); o.value = i; o.textContent = c.name + " (" + c.sym + ") — " + c.netNote; coinSel.appendChild(o); });
+  COINS.forEach(function (c, i) { var o = document.createElement("option"); o.value = i; o.textContent = c.name + " (" + c.sym + ")"; coinSel.appendChild(o); });
   $("#y").textContent = new Date().getFullYear();
   $("#amt").min = MIN; $("#amt").max = MAX; $("#amt").placeholder = String(MIN);
   $("#amt-range").textContent = "Between $" + MIN + " and $" + MAX + ".";
@@ -57,50 +57,31 @@
   /* live rates */
   function fiat() { return (rates && rates.fiat) || CFG.fiat || "GHS"; }
   function f2(n) { return n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
-  /* the rate board: one recessed tile per character; changed characters flip on refresh */
-  var lastShown = {};
-  function tilesHtml(key, text) {
-    var prev = lastShown[key] || "", out = "";
-    for (var i = 0; i < text.length; i++) {
-      var ch = text.charAt(i), sep = /[.,]/.test(ch);
-      var changed = prev && (prev.length !== text.length || prev.charAt(i) !== ch);
-      out += '<span class="d' + (sep ? " sep" : "") + (changed && !sep ? " flip" : "") + '" style="animation-delay:' + (i * 35) + 'ms">' + ch + "</span>";
-    }
-    lastShown[key] = text;
-    return '<span class="tiles' + (text.length > 8 ? " long" : "") + '" aria-label="' + fiat() + " " + text + '">' + out + "</span>";
-  }
-  function emptyTile(label) { return '<span class="tiles muted" title="' + label + '"><span class="d" aria-hidden="true">—</span><span style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">' + label + "</span></span>"; }
-  function sellRate(q) {
-    if (!q || !isFinite(q.ref) || !rates || !isFinite(rates.marginPct)) return null;
-    // Mirrors sell.js: the payout is priced off the reference rate minus the margin. USDT only.
-    return q.ref * (1 - rates.marginPct / 100);
-  }
   function renderTicker() {
-    var list = $("#rate-list"), sub = $("#rate-sub");
-    if (!list) return;
-    var rows = [{ k: "usdt", sym: "USDT", name: "Tether", sells: true }, { k: "btc", sym: "BTC", name: "Bitcoin", sells: false }], html = "";
+    var rows = [["usdt", "USDT"], ["btc", "Bitcoin"]], html = "";
     rows.forEach(function (r) {
-      var q = rates && rates[r.k], s = r.sells ? sellRate(q) : null;
-      html += '<tr><th scope="row"><div class="coin"><span class="coin-ic ' + r.k + '" aria-hidden="true">' + (r.k === "usdt" ? "T" : "B") + "</span><div>" + r.sym + "<small>" + r.name + "</small></div></div></th>" +
-        "<td>" + (q && isFinite(q.buy) ? tilesHtml(r.k + "b", f2(q.buy)) : emptyTile(rates ? "Quote on request" : "Unavailable")) + "</td>" +
-        "<td>" + (s ? tilesHtml(r.k + "s", f2(s)) : emptyTile(r.sells ? "Unavailable" : "Not offered")) + "</td></tr>";
+      var q = rates && rates[r[0]];
+      html += '<div class="p"><b>' + r[1] + '</b><span class="num">' + (q ? fiat() + " " + f2(q.buy) : "—") + "</span></div>";
     });
-    list.innerHTML = html;
-    if (sub) renderBoardTime();
+    $("#prices").innerHTML = html;
+    renderRateCard();
   }
-  function renderBoardTime() {
-    var sub = $("#rate-sub");
-    if (!sub) return;
-    if (!rates) {
-      sub.className = "board-time stale";
-      sub.innerHTML = "<i></i>" + (CFG.ratesUrl ? "Live rate unavailable right now" : "Live rates aren't connected yet");
-      return;
+  function renderRateCard() {
+    var big = $("#rate-big"), sub = $("#rate-sub"), list = $("#rate-list");
+    if (!big) return;
+    var usdt = rates && rates.usdt;
+    if (!usdt) { big.textContent = "—"; sub.textContent = CFG.ratesUrl ? "Live rates unavailable right now" : "Live rates aren't connected yet"; if (list) list.innerHTML = ""; return; }
+    big.textContent = fiat() + " " + f2(usdt.buy);
+    sub.textContent = "per USDT · live rate";
+    if (list) {
+      var html = "";
+      [["USDT", rates.usdt], ["BTC", rates.btc]].forEach(function (pair) {
+        if (!pair[1]) return;
+        html += '<div class="rate-row"><span>' + pair[0] + '</span><b class="num">' + fiat() + " " + f2(pair[1].buy) + "</b></div>";
+      });
+      list.innerHTML = html;
     }
-    var age = Math.max(0, Math.round((Date.now() - fetchedAt) / 1000));
-    sub.className = "board-time";
-    sub.innerHTML = "<i></i>Live · updated " + (age < 5 ? "just now" : age < 60 ? age + "s ago" : Math.round(age / 60) + " min ago");
   }
-  setInterval(renderBoardTime, 5000);
   function loadRates() {
     if (!CFG.ratesUrl) { renderTicker(); estimate(); return; }
     fetch(CFG.ratesUrl)
@@ -251,7 +232,7 @@
           var chg = q.usd_24h_change, up = chg >= 0;
           rows += '<div class="mkt-row"><div class="mkt-name"><div class="mkt-ic" style="background:' + c.color + '">' + c.sym.slice(0, 2) + '</div><div><b>' + c.name + '</b><span>' + c.sym + '</span></div></div>' +
             '<span class="mkt-px num">$' + q.usd.toLocaleString("en-US", { maximumFractionDigits: q.usd < 10 ? 4 : 2 }) + '</span>' +
-            '<span class="mkt-chg num ' + (up ? "up" : "down") + '">' + (up ? "+" : "\u2212") + Math.abs(chg).toFixed(2) + '%</span></div>';
+            '<span class="mkt-chg num ' + (up ? "up" : "down") + '">' + (up ? "▲" : "▼") + " " + Math.abs(chg).toFixed(2) + '%</span></div>';
         });
         table.innerHTML = rows;
       })
