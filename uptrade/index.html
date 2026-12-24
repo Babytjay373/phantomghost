@@ -300,6 +300,11 @@ footer{background:#03050B;color:rgba(255,255,255,.62);padding:54px 0 30px;font-s
 @keyframes in-pop{0%{opacity:0;transform:scale(.9)}70%{opacity:1;transform:scale(1.03)}100%{transform:scale(1)}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto!important}}
 </style>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Uptrade">
 </head>
 <body style="background:#05070F;color:#F2F5FF">
 <div class="grain" aria-hidden="true"></div>
@@ -658,5 +663,6 @@ footer{background:#03050B;color:rgba(255,255,255,.62);padding:54px 0 30px;font-s
   });});
 })();
 </script>
+<script src="assets/appshell.js"></script>
 </body>
 </html>

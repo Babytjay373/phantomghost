@@ -154,6 +154,11 @@ select.f{appearance:none;background-image:linear-gradient(45deg,transparent 50%,
 .back:hover{color:var(--tx);border-color:var(--tx)}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Uptrade">
 </head>
 <body>
 <div class="wrap">
@@ -297,5 +302,6 @@ select.f{appearance:none;background-image:linear-gradient(45deg,transparent 50%,
   setInterval(paint,4000);
 })();
 </script>
+<script src="assets/appshell.js"></script>
 </body>
 </html>
