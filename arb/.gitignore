@@ -1,0 +1,5 @@
+settings.json
+history.json
+node_modules/
+identity.json
+*.tmp

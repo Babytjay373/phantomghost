@@ -1,0 +1,9 @@
+{
+  "name": "arb-tracker",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Watches spot price gaps between exchanges and alerts when a trade clears a profit target after costs. Never places trades.",
+  "scripts": { "start": "node server.js", "test": "node --test" },
+  "engines": { "node": ">=20" }
+}
